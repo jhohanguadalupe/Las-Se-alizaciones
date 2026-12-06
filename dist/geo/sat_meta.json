@@ -1,0 +1,18 @@
+{
+  "satCenterBounds": {
+    "width": 1280,
+    "height": 1280,
+    "minX": -681.26,
+    "maxX": 836.53,
+    "minZ": -758.82,
+    "maxZ": 748.79
+  },
+  "satValleyBounds": {
+    "width": 768,
+    "height": 768,
+    "minX": -1288.37,
+    "maxX": 2354.32,
+    "minZ": -1663.41,
+    "maxZ": 1954.85
+  }
+}
