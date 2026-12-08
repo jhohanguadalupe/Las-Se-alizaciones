@@ -204,102 +204,58 @@ export function buildPlaza(scene, textures) {
   // 5. Eight fenced trapezoidal lawn quadrants (matching sat_center.png & step_4.png)
   const grassMat = new THREE.MeshStandardMaterial({ color: 0x3b6e2c, roughness: 0.94 });
   const whiteCurbMat = new THREE.MeshStandardMaterial({ color: 0xe9ecee, roughness: 0.8 });
-  const ironFenceMat = new THREE.MeshStandardMaterial({ color: 0x26332d, roughness: 0.55, metalness: 0.4 });
-  const redFlowerMat = new THREE.MeshStandardMaterial({ color: 0x8f242c, roughness: 0.9 });
-  const cypressMat = new THREE.MeshStandardMaterial({ color: 0x2d5424, roughness: 0.9 });
-  const hedgeMat = new THREE.MeshStandardMaterial({ color: 0x325e26, roughness: 0.92 });
 
-  // Place 8 wedge planters around center (angles centered between the 8 radial walkways)
+  // Eight compact, raised garden beds around the fountain, matching the satellite layout.
   for (let q = 0; q < 8; q++) {
-    const a0 = (q * Math.PI) / 4 + 0.085;
-    const a1 = ((q + 1) * Math.PI) / 4 - 0.085;
-    const rIn = 12.6;
-    const rOut = 28.5;
-
-    const pts = [
-      [Math.cos(a0) * rIn, Math.sin(a0) * rIn],
-      [Math.cos(a0) * rOut, Math.sin(a0) * rOut],
-      [Math.cos(a1) * rOut, Math.sin(a1) * rOut],
-      [Math.cos(a1) * rIn, Math.sin(a1) * rIn],
-    ];
-
+    const angle = (q * Math.PI) / 4 + Math.PI / 8;
+    const radius = 21;
+    const bedGroup = new THREE.Group();
+    bedGroup.position.set(Math.cos(angle) * radius, 0.02, Math.sin(angle) * radius);
+    bedGroup.rotation.y = Math.atan2(Math.sin(angle), Math.cos(angle)) - Math.PI / 2;
     const bedShape = new THREE.Shape();
-    bedShape.moveTo(pts[0][0], -pts[0][1]);
-    for (let i = 1; i < pts.length; i++) bedShape.lineTo(pts[i][0], -pts[i][1]);
+    const halfW = 3.8;
+    const halfL = 5.7;
+    const corner = 1.0;
+    bedShape.moveTo(-halfW + corner, -halfL);
+    bedShape.lineTo(halfW - corner, -halfL);
+    bedShape.quadraticCurveTo(halfW, -halfL, halfW, -halfL + corner);
+    bedShape.lineTo(halfW, halfL - corner);
+    bedShape.quadraticCurveTo(halfW, halfL, halfW - corner, halfL);
+    bedShape.lineTo(-halfW + corner, halfL);
+    bedShape.quadraticCurveTo(-halfW, halfL, -halfW, halfL - corner);
+    bedShape.lineTo(-halfW, -halfL + corner);
+    bedShape.quadraticCurveTo(-halfW, -halfL, -halfW + corner, -halfL);
     bedShape.closePath();
 
-    const bedGeo = new THREE.ExtrudeGeometry(bedShape, { depth: 0.24, bevelEnabled: false });
+    const bedGeo = new THREE.ExtrudeGeometry(bedShape, {
+      depth: 0.28,
+      bevelEnabled: true,
+      bevelThickness: 0.07,
+      bevelSize: 0.08,
+      bevelSegments: 2,
+    });
     bedGeo.rotateX(-Math.PI / 2);
-    const bed = new THREE.Mesh(bedGeo, [grassMat, whiteCurbMat]);
-    bed.position.y = 0.01;
-    bed.receiveShadow = true;
-    localPlaza.add(bed);
+    const bedMesh = new THREE.Mesh(bedGeo, [grassMat, whiteCurbMat]);
+    bedMesh.position.y = 0.02;
+    bedMesh.receiveShadow = true;
+    bedGroup.add(bedMesh);
+    localPlaza.add(bedGroup);
 
-    // Decorative low white posts + dark iron rail around outer edges
-    for (let i = 0; i < pts.length; i++) {
-      const [xA, zA] = pts[i];
-      const [xB, zB] = pts[(i + 1) % pts.length];
-      const post = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.62, 0.22), whiteCurbMat);
-      post.position.set(xA, 0.31, zA);
-      post.castShadow = true;
-      localPlaza.add(post);
-
-      const segLen = Math.hypot(xB - xA, zB - zA);
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.28, segLen), ironFenceMat);
-      rail.position.set((xA + xB) * 0.5, 0.44, (zA + zB) * 0.5);
-      rail.rotation.y = Math.atan2(xB - xA, zB - zA);
-      localPlaza.add(rail);
-    }
-
-    // Center of each quadrant for flowerbed + cypress shrubs
-    const amid = (a0 + a1) * 0.5;
-    const rMid = (rIn + rOut) * 0.52;
-    const qx = Math.cos(amid) * rMid;
-    const qz = Math.sin(amid) * rMid;
-
-    // Circular red flower bed in several quadrants (as seen in step_4.png)
-    if (q % 2 === 0) {
-      const fBed = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.95, 0.28, 16), redFlowerMat);
-      fBed.position.set(qx, 0.22, qz);
-      localPlaza.add(fBed);
-    }
-
-    // Trimmed conical cypresses & rectangular hedges
-    const cyp = new THREE.Mesh(new THREE.ConeGeometry(0.62, 2.2, 10), cypressMat);
-    cyp.position.set(Math.cos(amid) * (rIn + 2.4), 1.32, Math.sin(amid) * (rIn + 2.4));
-    cyp.castShadow = true;
-    localPlaza.add(cyp);
-
-    if (q % 2 === 1) {
-      const hedge = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.85, 2.4), hedgeMat);
-      hedge.position.set(qx, 1.1, qz);
-      hedge.rotation.y = -amid;
-      hedge.castShadow = true;
-      localPlaza.add(hedge);
-    }
   }
 
   // 6. Iconic Plaza Trees matching sat_center.png & step_4.png!
   // Coordinate reminder inside localPlaza: +X=East, +Z=South, -X=West, -Z=North
   // NE quadrant (viewed directly in step_4.png looking WSW from NE corner):
   // - Huge iconic Araucaria / Pine tree at (+14, -12)
-  addAraucariaTree(localPlaza, 15.5, -13.5, 17.5);
-  // - Tall slender Andean Palms visible in step_4.png & step_8_shot_3.png
-  addTallPalm(localPlaza, 23.0, -21.0, 14.5);
-  addTallPalm(localPlaza, 21.5, 17.5, 15.0);
-  addTallPalm(localPlaza, -19.5, -21.5, 13.5);
-  addTallPalm(localPlaza, -23.0, 18.0, 14.0);
-  addTallPalm(localPlaza, -2.0, 26.0, 13.0);
-  // - Shorter lush fan palms (like the one right behind the NE pedestrians in step_4.png)
-  addFanPalm(localPlaza, 16.5, 12.5, 5.2);
-  addFanPalm(localPlaza, 24.5, -7.5, 4.6);
-  addFanPalm(localPlaza, -14.0, 19.0, 4.8);
-  addFanPalm(localPlaza, -16.5, -9.5, 5.0);
-  // - Additional leafy canopy trees on S and W sides (visible in sat_center.png)
-  addBroadleafTree(localPlaza, 6.0, -22.5, 9.5);
-  addBroadleafTree(localPlaza, -11.0, 23.5, 8.8);
-  addBroadleafTree(localPlaza, -25.0, -5.0, 8.2);
-  addBroadleafTree(localPlaza, 25.0, 5.5, 7.6);
+  addLargeCanopyTree(localPlaza, 19.4, -8.0, 17.5);
+  // Trees are centered on the eight satellite-visible garden beds.
+  addTallPalm(localPlaza, 19.4, 8.0, 15.0);
+  addTallPalm(localPlaza, -8.0, 19.4, 14.0);
+  addTallPalm(localPlaza, -19.4, -8.0, 13.5);
+  addTallPalm(localPlaza, 8.0, -19.4, 13.0);
+  addBroadleafTree(localPlaza, 8.0, 19.4, 9.5);
+  addBroadleafTree(localPlaza, -19.4, 8.0, 8.8);
+  addBroadleafTree(localPlaza, -8.0, -19.4, 8.2);
 
   // 7. Park Benches & Ornate Dark-Iron Colonial Lampposts
   const benchPositions = [
@@ -332,7 +288,7 @@ export function buildPlaza(scene, textures) {
   return { group, lampBulbs };
 }
 
-function addAraucariaTree(parent, x, z, height) {
+function addLargeCanopyTree(parent, x, z, height) {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
 
@@ -346,35 +302,36 @@ function addAraucariaTree(parent, x, z, height) {
   g.add(whiteBase);
 
   const barkMat = new THREE.MeshStandardMaterial({ color: 0x4b3b2c, roughness: 0.95 });
-  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.4, height - 2, 10), barkMat);
-  trunk.position.y = (height - 2) * 0.5 + 1.8;
+  const trunkHeight = height * 0.56;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.42, trunkHeight, 12), barkMat);
+  trunk.position.y = trunkHeight * 0.5 + 1.7;
   trunk.castShadow = true;
   g.add(trunk);
 
-  const foliageMat = new THREE.MeshStandardMaterial({ color: 0x2a4522, roughness: 0.92 });
-  const foliageDark = new THREE.MeshStandardMaterial({ color: 0x1e3418, roughness: 0.94 });
+  const canopyMats = [0x355a2d, 0x3c6332, 0x2f5128].map(
+    (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.94 })
+  );
+  const crownY = height * 0.76;
+  const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 14), canopyMats[0]);
+  crown.position.y = crownY;
+  crown.scale.set(4.25, 3.8, 3.75);
+  crown.castShadow = true;
+  g.add(crown);
 
-  // Layered organic evergreen pine boughs (irregular feathery silhouette like step_4.png)
-  const tiers = 13;
-  for (let i = 0; i < tiers; i++) {
-    const t = i / (tiers - 1);
-    const y = 3.0 + t * (height - 3.6);
-    const rad = (1 - t * 0.58) * 3.8 + Math.sin(i * 2.1) * 0.45;
-    const count = 6 + (i % 3);
-    for (let k = 0; k < count; k++) {
-      const ang = (k / count) * Math.PI * 2 + i * 0.92;
-      const boughLen = rad * (0.68 + ((i * 7 + k * 3) % 5) * 0.09);
-      const bough = new THREE.Mesh(
-        new THREE.ConeGeometry(boughLen * 0.48, boughLen * 1.45, 5),
-        (i + k) % 2 === 0 ? foliageMat : foliageDark
-      );
-      bough.position.set(Math.cos(ang) * boughLen * 0.45, y, Math.sin(ang) * boughLen * 0.45);
-      bough.rotation.y = -ang + Math.PI / 2;
-      bough.rotation.x = Math.PI * 0.46 + ((k % 3) - 1) * 0.14;
-      bough.castShadow = true;
-      g.add(bough);
-    }
-  }
+  const foliageClusters = [
+    [-2.7, crownY - 0.8, 0.2, 2.4],
+    [2.6, crownY - 0.6, -0.3, 2.35],
+    [0.1, crownY + 1.5, 0.6, 2.5],
+    [-0.2, crownY - 1.4, -2.0, 2.25],
+    [0.4, crownY - 1.1, 2.0, 2.2],
+  ];
+  foliageClusters.forEach(([cx, cy, cz, radius], index) => {
+    const leaves = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 12), canopyMats[(index + 1) % canopyMats.length]);
+    leaves.position.set(cx, cy, cz);
+    leaves.scale.set(radius, radius * 0.86, radius);
+    leaves.castShadow = true;
+    g.add(leaves);
+  });
   parent.add(g);
 }
 

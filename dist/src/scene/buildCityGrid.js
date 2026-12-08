@@ -37,8 +37,27 @@ export function buildCityGrid(scene, osmData, getHeight, textures, satCenterImg,
   });
 
   const roadGeos = [];
+  const sidewalkGeos = [];
+  const sidewalkMat = new THREE.MeshStandardMaterial({
+    color: 0xbab8b1,
+    roughness: 0.96,
+    map: textures.concreteRoad,
+  });
   for (const road of osmData.roads) {
-    const w = road.highway === 'secondary' || road.highway === 'primary' ? 11.0 : 8.8;
+    const roadWidths = {
+      primary: 9.5,
+      secondary: 8.2,
+      tertiary: 7.2,
+      residential: 6.4,
+      unclassified: 6.2,
+      service: 4.4,
+      pedestrian: 3.8,
+      footway: 2.0,
+      path: 1.6,
+      track: 3.0,
+    };
+    const w = roadWidths[road.highway] ?? 6.0;
+    const hasSidewalk = !['footway', 'path', 'pedestrian', 'track'].includes(road.highway);
     const pts = road.pts;
     for (let i = 0; i < pts.length - 1; i++) {
       const [x1, z1] = pts[i];
@@ -55,18 +74,23 @@ export function buildCityGrid(scene, osmData, getHeight, textures, satCenterImg,
       if (len < 1) continue;
 
       const angle = Math.atan2(dx, dz);
-      const segGeo = new THREE.PlaneGeometry(w, len + 2.5, 1, Math.max(1, Math.floor(len / 14)));
-      segGeo.rotateX(-Math.PI / 2);
-      segGeo.rotateY(angle);
+      for (const [width, offset, target, lift] of [
+        ...(hasSidewalk ? [[w + 3.0, 0, sidewalkGeos, 0.025]] : []),
+        [w, 0, roadGeos, 0.065],
+      ]) {
+        const segGeo = new THREE.PlaneGeometry(width, len + 0.35, 1, Math.max(1, Math.floor(len / 14)));
+        segGeo.rotateX(-Math.PI / 2);
+        segGeo.rotateY(angle);
 
-      const p = segGeo.attributes.position;
-      for (let vi = 0; vi < p.count; vi++) {
-        const vx = p.getX(vi) + mx;
-        const vz = p.getZ(vi) + mz;
-        p.setXYZ(vi, vx, getHeight(vx, vz) + 0.06, vz);
+        const p = segGeo.attributes.position;
+        for (let vi = 0; vi < p.count; vi++) {
+          const vx = p.getX(vi) + mx + offset;
+          const vz = p.getZ(vi) + mz;
+          p.setXYZ(vi, vx, getHeight(vx, vz) + lift, vz);
+        }
+        segGeo.computeVertexNormals();
+        target.push(segGeo);
       }
-      segGeo.computeVertexNormals();
-      roadGeos.push(segGeo);
     }
   }
 
@@ -76,6 +100,11 @@ export function buildCityGrid(scene, osmData, getHeight, textures, satCenterImg,
     const roadMesh = new THREE.Mesh(merged, outerRoadMat);
     roadMesh.receiveShadow = true;
     group.add(roadMesh);
+  }
+  if (sidewalkGeos.length > 0) {
+    const sidewalkMesh = new THREE.Mesh(mergeBufferGeos(sidewalkGeos), sidewalkMat);
+    sidewalkMesh.receiveShadow = true;
+    group.add(sidewalkMesh);
   }
 
   // 3. Generate realistic Andean town buildings on surrounding city blocks using satellite roof colors

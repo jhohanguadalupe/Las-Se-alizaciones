@@ -84,6 +84,7 @@
                 <i class="led" id="led-ne-ns"></i>N-S
                 <i class="led" id="led-ne-ew"></i>E-O
               </span>
+              <span class="signal-phase" id="phase-ne">Verde N–S</span>
               <span class="signal-timer" id="timer-ne">11s</span>
             </div>
             <div class="signal-row">
@@ -92,6 +93,7 @@
                 <i class="led" id="led-nw-ns"></i>N-S
                 <i class="led" id="led-nw-ew"></i>E-O
               </span>
+              <span class="signal-phase" id="phase-nw">Verde E–O</span>
               <span class="signal-timer" id="timer-nw">11s</span>
             </div>
           </div>
@@ -104,7 +106,35 @@
             </button>
           </div>
         </div>
+
+        <div class="hud-card control-group accident-panel">
+          <span class="group-label">Seguridad vial</span>
+          <button class="hud-btn accident-btn" id="btn-accident" type="button">Simular accidente</button>
+          <span class="accident-status" id="accident-status">Tránsito normal</span>
+        </div>
       </aside>
+
+      <div class="safety-modal" id="safety-modal" hidden>
+        <section class="safety-dialog" role="dialog" aria-modal="true" aria-labelledby="safety-title" aria-describedby="safety-message">
+          <div class="safety-dialog-top">
+            <div class="safety-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="7" y="2.5" width="10" height="19" rx="2"></rect>
+                <path d="M11 18.5h2M4 5l16 14"></path>
+              </svg>
+            </div>
+            <button class="safety-close" id="safety-close" type="button" aria-label="Cerrar aviso">×</button>
+          </div>
+          <span class="safety-eyebrow">UN MENSAJE PUEDE ESPERAR</span>
+          <h2 id="safety-title">Camina atento. Cruza seguro.</h2>
+          <p id="safety-message">Mirar el celular mientras caminas te desconecta de lo que pasa alrededor. Guárdalo antes de cruzar, mira a ambos lados y espera la señal peatonal.</p>
+          <div class="safety-reminder">
+            <span class="safety-reminder-dot"></span>
+            <span>Tu seguridad siempre va primero.</span>
+          </div>
+          <div class="safety-footer">SEGURIDAD VIAL · CELENDÍN</div>
+        </section>
+      </div>
 
       <!-- Bottom-Left Interactive Minimap -->
       <div class="hud-card minimap-card" id="minimap-card">

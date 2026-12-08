@@ -37,8 +37,8 @@ export function createMinimap(canvas, osmData, onTeleport) {
 
   function setExpanded(flag) {
     expanded = flag;
-    canvas.width = expanded ? 340 : 240;
-    canvas.height = expanded ? 250 : 175;
+    canvas.width = expanded ? 290 : 210;
+    canvas.height = expanded ? 212 : 153;
   }
 
   function render(camPos, camDir) {

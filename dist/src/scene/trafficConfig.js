@@ -69,6 +69,7 @@ const FULL_CYCLE = HALF_CYCLE * 2; // 31.0s
 export function createSignalController() {
   let simTime = 0;
   let cautionBlink = false;
+  let accidentMode = false;
 
   function computeState(localTime) {
     if (cautionBlink) {
@@ -90,7 +91,8 @@ export function createSignalController() {
         nsVeh: 'green',
         ewVeh: 'red',
         // When N-S cars have green, pedestrians walking parallel (crossing E-W streets) have green!
-        ewPed: rem > 2.8 ? 'green' : Math.floor(simTime * 4) % 2 === 0 ? 'green' : 'off',
+        // Stop new crossings early enough for people already crossing to clear the road.
+        ewPed: rem > 4.5 ? 'green' : 'red',
         nsPed: 'red',
         remaining: Math.ceil(rem),
         phaseLabel: 'Verde N–S',
@@ -125,7 +127,7 @@ export function createSignalController() {
       return {
         nsVeh: 'red',
         ewVeh: 'green',
-        nsPed: rem > 2.8 ? 'green' : Math.floor(simTime * 4) % 2 === 0 ? 'green' : 'off',
+        nsPed: rem > 4.5 ? 'green' : 'red',
         ewPed: 'red',
         remaining: Math.ceil(rem),
         phaseLabel: 'Verde E–O',
@@ -159,17 +161,30 @@ export function createSignalController() {
     },
     getIntersectionState(idx) {
       const inter = INTERSECTIONS[idx];
+      if (accidentMode) {
+        return {
+          nsVeh: 'green',
+          ewVeh: 'green',
+          nsPed: 'red',
+          ewPed: 'red',
+          remaining: 99,
+          phaseLabel: 'Verde · simulación',
+        };
+      }
       return computeState(simTime + inter.phaseOffset);
+    },
+    setAccidentMode(flag) {
+      accidentMode = Boolean(flag);
+      if (accidentMode) cautionBlink = false;
     },
     advancePhase() {
       cautionBlink = false;
-      // Jump cleanly to next phase start (triggers yellow/all-red or immediate next half cycle)
-      const mod = simTime % HALF_CYCLE;
-      if (mod < T_GREEN - 0.5) {
-        simTime += T_GREEN - mod; // Jump straight into Amber transition so user sees real Amber->Red->Green!
-      } else {
-        simTime += HALF_CYCLE - mod + 0.05;
-      }
+      // Step to the next real signal boundary: yellow, all-red, then the opposing green.
+      const t = ((simTime % FULL_CYCLE) + FULL_CYCLE) % FULL_CYCLE;
+      const boundaries = [T_GREEN, T_GREEN + T_YELLOW, HALF_CYCLE, HALF_CYCLE + T_GREEN,
+        HALF_CYCLE + T_GREEN + T_YELLOW, FULL_CYCLE];
+      const next = boundaries.find((boundary) => boundary > t + 1e-4);
+      simTime += next === undefined ? FULL_CYCLE - t : next - t;
     },
     setCautionBlink(flag) {
       cautionBlink = flag;

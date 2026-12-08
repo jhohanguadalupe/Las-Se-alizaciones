@@ -24,7 +24,7 @@ import { buildPlaza } from './scene/buildPlaza.js';
 import { buildHeroBuildings } from './scene/buildHeroBuildings.js';
 import { buildTrafficMarkingsAndSigns } from './scene/buildTrafficMarkingsAndSigns.js';
 import { buildTrafficLights } from './scene/buildTrafficLights.js';
-import { createSignalController } from './scene/trafficConfig.js';
+import { createSignalController, INTERSECTIONS } from './scene/trafficConfig.js';
 import { buildDetailsAndTraffic } from './scene/buildDetailsAndTraffic.js';
 import { createMinimap } from './ui/minimap.js';
 
@@ -235,17 +235,17 @@ async function init() {
       const tx = teleportXZ ? teleportXZ.x : PLAZA_CENTER.x;
       const tz = teleportXZ ? teleportXZ.z : PLAZA_CENTER.z;
       orbit.target.set(tx, getHeight(tx, tz) + 5, tz);
-      camera.position.set(tx + 128, 64, tz + 132);
+      camera.position.set(tx + 132, getHeight(tx, tz) + 154, tz + 138);
       orbit.update();
       helpPill.textContent = 'Arrastra para orbitar 3D · Rueda para zoom · Clic derecho para mover';
     } else if (mode === 'panorama') {
       orbit.enabled = true;
       camera.fov = 58;
       camera.updateProjectionMatrix();
-      orbit.target.set(PLAZA_CENTER.x, 3, PLAZA_CENTER.z);
-      camera.position.set(16, 28, -14);
+      orbit.target.set(PLAZA_CENTER.x, getHeight(PLAZA_CENTER.x, PLAZA_CENTER.z) + 2, PLAZA_CENTER.z);
+      camera.position.set(PLAZA_CENTER.x + 38, getHeight(PLAZA_CENTER.x, PLAZA_CENTER.z) + 58, PLAZA_CENTER.z + 42);
       orbit.update();
-      helpPill.textContent = 'Vista sobre la intersección 345 Unión · Arrastra para orbitar';
+      helpPill.textContent = 'Vista elevada de la Plaza de Armas · Arrastra para orbitar';
     }
   }
 
@@ -315,7 +315,142 @@ async function init() {
   const ledNwEw = document.getElementById('led-nw-ew');
   const timerNe = document.getElementById('timer-ne');
   const timerNw = document.getElementById('timer-nw');
+  const phaseNe = document.getElementById('phase-ne');
+  const phaseNw = document.getElementById('phase-nw');
   const btnCaution = document.getElementById('btn-caution-blink');
+  const btnAccident = document.getElementById('btn-accident');
+  const accidentStatus = document.getElementById('accident-status');
+  const safetyModal = document.getElementById('safety-modal');
+  const safetyClose = document.getElementById('safety-close');
+  let displayedAccidentState = null;
+  let cameraBeforeAccident = null;
+  let safetyPromptDismissed = false;
+  const accidentCameraPosition = new THREE.Vector3();
+  const accidentCameraTarget = new THREE.Vector3();
+
+  function positionAccidentCamera(dt, snap = false) {
+    const pose = updateTraffic.getAccidentFollowPose();
+    const forwardX = Math.sin(pose.yaw);
+    const forwardZ = Math.cos(pose.yaw);
+    const rightX = Math.cos(pose.yaw);
+    const rightZ = -Math.sin(pose.yaw);
+    accidentCameraPosition.set(
+      pose.x + forwardX * 2.2 + rightX * 4.8,
+      pose.y + 2.35,
+      pose.z + forwardZ * 2.2 + rightZ * 4.8
+    );
+    accidentCameraTarget.set(
+      pose.x + forwardX * 0.3,
+      pose.y + 1.0,
+      pose.z + forwardZ * 0.3
+    );
+    const blend = snap ? 1 : 1 - Math.exp(-dt * 6.5);
+    camera.position.lerp(accidentCameraPosition, blend);
+    camera.lookAt(accidentCameraTarget);
+  }
+
+  function focusAccidentScene() {
+    activeMode = 'aerial';
+    orbit.enabled = false;
+    camera.fov = 70;
+    camera.updateProjectionMatrix();
+    positionAccidentCamera(0, true);
+    document.querySelectorAll('#camera-modes .hud-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.mode === 'aerial');
+      btn.disabled = true;
+    });
+    helpPill.textContent = 'Siguiendo al niño desde la plaza';
+  }
+
+  function restoreCameraAfterAccident() {
+    if (!cameraBeforeAccident) return;
+    const previous = cameraBeforeAccident;
+    cameraBeforeAccident = null;
+    setCameraMode(previous.mode);
+    activeMode = previous.mode;
+    svPos.copy(previous.svPos);
+    svYaw = previous.svYaw;
+    svPitch = previous.svPitch;
+    camera.fov = previous.fov;
+    camera.updateProjectionMatrix();
+    camera.position.copy(previous.position);
+    orbit.target.copy(previous.target);
+    orbit.enabled = previous.orbitEnabled;
+    orbit.update();
+    document.querySelectorAll('#camera-modes .hud-btn').forEach((btn) => {
+      btn.disabled = false;
+    });
+  }
+
+  function updateAccidentHud() {
+    const state = updateTraffic.getAccidentState();
+    if (state === displayedAccidentState) return;
+    displayedAccidentState = state;
+    const statusLabels = {
+      idle: 'Tránsito normal',
+      approach: 'El niño camina desde el centro de la plaza',
+      waiting: 'Primer cruce preparado · peatón en rojo',
+      walking: 'Cruzando la primera calle · peatón en rojo',
+      impact: 'Impacto simulado · deteniendo en 5 s',
+      stopped: 'Simulación detenida · pulsa reiniciar',
+    };
+    accidentStatus.textContent = statusLabels[state];
+    btnAccident.textContent = state === 'idle'
+      ? 'Simular accidente'
+      : state === 'stopped'
+        ? 'Reiniciar simulación'
+        : 'Cancelar simulación';
+    btnAccident.classList.toggle('active', state !== 'idle');
+    btnAccident.setAttribute('aria-pressed', String(state !== 'idle'));
+    const controlsLocked = state !== 'idle';
+    document.getElementById('btn-phase-next').disabled = controlsLocked;
+    btnCaution.disabled = controlsLocked;
+    document.querySelectorAll('#camera-modes .hud-btn').forEach((btn) => {
+      btn.disabled = controlsLocked;
+    });
+  }
+
+  function updateSafetyPrompt() {
+    const state = updateTraffic.getAccidentState();
+    const visibleState = state === 'impact' || state === 'stopped';
+    const shouldShow = visibleState && updateTraffic.getAccidentElapsed() >= 3 && !safetyPromptDismissed;
+    safetyModal.hidden = !shouldShow;
+  }
+
+  safetyClose.addEventListener('click', () => {
+    safetyPromptDismissed = true;
+    safetyModal.hidden = true;
+  });
+
+  btnAccident.addEventListener('click', () => {
+    const starting = updateTraffic.getAccidentState() === 'idle';
+    if (starting) {
+      cameraBeforeAccident = {
+        mode: activeMode,
+        svPos: svPos.clone(),
+        svYaw,
+        svPitch,
+        fov: camera.fov,
+        position: camera.position.clone(),
+        target: orbit.target.clone(),
+        orbitEnabled: orbit.enabled,
+      };
+      safetyPromptDismissed = false;
+      safetyModal.hidden = true;
+      updateTraffic.setAccidentMode(true);
+      signalCtrl.setAccidentMode(true);
+      btnCaution.classList.remove('active');
+      focusAccidentScene();
+    } else {
+      updateTraffic.setAccidentMode(false);
+      signalCtrl.setAccidentMode(false);
+      safetyPromptDismissed = false;
+      safetyModal.hidden = true;
+      restoreCameraAfterAccident();
+    }
+    updateAccidentHud();
+    updateSafetyPrompt();
+  });
 
   document.getElementById('btn-phase-next').addEventListener('click', () => {
     signalCtrl.advancePhase();
@@ -360,9 +495,17 @@ async function init() {
     requestAnimationFrame(animate);
     const dt = Math.min(clock.getDelta(), 0.08);
 
-    signalCtrl.update(dt);
-    updateTrafficLights(signalCtrl);
-    updateTraffic(dt, signalCtrl);
+    if (updateTraffic.getAccidentState() !== 'stopped') {
+      signalCtrl.update(dt);
+      updateTrafficLights(signalCtrl);
+      updateTraffic(dt, signalCtrl);
+      if (updateTraffic.getAccidentState() === 'stopped') {
+        signalCtrl.setAccidentMode(false);
+        updateTrafficLights(signalCtrl);
+      }
+    }
+    updateAccidentHud();
+    updateSafetyPrompt();
 
     const stNE = signalCtrl.getIntersectionState(0);
     const stNW = signalCtrl.getIntersectionState(1);
@@ -372,8 +515,12 @@ async function init() {
     ledNwEw.className = `led ${stNW.ewVeh}`;
     timerNe.textContent = stNE.remaining > 0 ? `${stNE.remaining}s` : 'ALT';
     timerNw.textContent = stNW.remaining > 0 ? `${stNW.remaining}s` : 'ALT';
+    phaseNe.textContent = stNE.phaseLabel;
+    phaseNw.textContent = stNW.phaseLabel;
 
-    if (activeMode === 'streetview' || activeMode === 'walk') {
+    if (updateTraffic.getAccidentState() !== 'idle') {
+      positionAccidentCamera(dt);
+    } else if (activeMode === 'streetview' || activeMode === 'walk') {
       const speed = (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 16 : 7.5) * dt;
       const forward = headingPitchToDir(svYaw, 0);
       const right = headingPitchToDir(svYaw + 90, 0);

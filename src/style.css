@@ -45,22 +45,23 @@ body,
 /* Location Card */
 .location-card {
   position: fixed;
-  top: 16px;
-  left: 16px;
-  padding: 12px 16px;
-  max-width: 360px;
+  right: 16px;
+  bottom: 16px;
+  padding: 9px 12px;
+  width: 320px;
+  max-width: calc(100vw - 32px);
   z-index: 20;
 }
 
 .loc-header {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 8px;
 }
 
 .pin-badge {
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   border-radius: 10px;
   background: linear-gradient(135deg, #2563eb, #0ea5e9);
   display: flex;
@@ -72,14 +73,14 @@ body,
 }
 
 .loc-title-group h1 {
-  font-size: 14.5px;
+  font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.01em;
   line-height: 1.25;
 }
 
 .loc-sub {
-  font-size: 12px;
+  font-size: 10.5px;
   color: var(--text-dim);
   margin-top: 2px;
 }
@@ -88,12 +89,12 @@ body,
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 9px;
+  margin-top: 6px;
 }
 
 .coord-pill,
 .heading-pill {
-  font-size: 11px;
+  font-size: 9.5px;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   padding: 3px 8px;
   border-radius: 999px;
@@ -106,15 +107,15 @@ body,
   color: #7dd3fc;
 }
 
-/* Top-Right Controls */
+/* Top-Left Controls */
 .hud-controls {
   position: fixed;
   top: 16px;
-  right: 16px;
+  left: 16px;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  align-items: flex-end;
+  align-items: flex-start;
   z-index: 20;
 }
 
@@ -157,10 +158,35 @@ body,
   transform: translateY(-1px);
 }
 
+.hud-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
 .hud-btn.active {
   background: linear-gradient(135deg, #0284c7, #2563eb);
   border-color: rgba(125, 211, 252, 0.6);
   box-shadow: 0 4px 12px rgba(2, 132, 199, 0.38);
+}
+
+.accident-btn {
+  border-color: rgba(248, 113, 113, 0.55);
+  background: rgba(153, 27, 27, 0.42);
+}
+
+.accident-btn:hover {
+  background: rgba(185, 28, 28, 0.72);
+}
+
+.accident-btn.active {
+  background: linear-gradient(135deg, #b91c1c, #7f1d1d);
+  border-color: rgba(252, 165, 165, 0.78);
+}
+
+.accident-status {
+  color: #cbd5e1;
+  font-size: 10px;
+  line-height: 1.3;
 }
 
 /* Traffic Signal HUD Panel */
@@ -232,19 +258,26 @@ body,
   text-align: right;
 }
 
+.signal-phase {
+  color: #cbd5e1;
+  font-size: 10px;
+  min-width: 72px;
+  text-align: right;
+}
+
 /* Minimap */
 .minimap-card {
   position: fixed;
-  left: 16px;
-  bottom: 16px;
+  top: 16px;
+  right: 16px;
   padding: 8px;
   z-index: 20;
   transition: all 0.2s ease;
 }
 
 .minimap-card.expanded #minimap-canvas {
-  width: 340px;
-  height: 250px;
+  width: 290px;
+  height: 212px;
 }
 
 .minimap-header {
@@ -276,8 +309,8 @@ body,
 
 #minimap-canvas {
   display: block;
-  width: 240px;
-  height: 175px;
+  width: 210px;
+  height: 153px;
   border-radius: 8px;
   cursor: crosshair;
   border: 1px solid rgba(255, 255, 255, 0.15);
@@ -291,14 +324,14 @@ body,
   margin-top: 5px;
 }
 
-/* Bottom Right */
+/* Bottom Left */
 .hud-bottom-right {
   position: fixed;
-  right: 16px;
+  left: 16px;
   bottom: 16px;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 8px;
   z-index: 20;
 }
@@ -380,17 +413,192 @@ body,
   }
 }
 
+.safety-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(2, 6, 14, 0.62);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  animation: safety-fade-in 0.24s ease-out both;
+}
+
+.safety-modal[hidden] {
+  display: none;
+}
+
+.safety-dialog {
+  position: relative;
+  width: min(440px, calc(100vw - 32px));
+  padding: 24px 26px 20px;
+  overflow: hidden;
+  border: 1px solid rgba(148, 213, 255, 0.26);
+  border-radius: 22px;
+  background: linear-gradient(150deg, rgba(24, 38, 58, 0.98), rgba(11, 18, 31, 0.98));
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.55), 0 0 38px rgba(14, 165, 233, 0.13);
+  animation: safety-card-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.safety-dialog::before {
+  position: absolute;
+  top: 0;
+  left: 26px;
+  width: 78px;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, #38bdf8, #fbbf24);
+  content: '';
+}
+
+.safety-dialog-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+
+.safety-icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 1px solid rgba(125, 211, 252, 0.24);
+  border-radius: 15px;
+  background: rgba(14, 165, 233, 0.15);
+  color: #7dd3fc;
+  box-shadow: inset 0 0 20px rgba(56, 189, 248, 0.08);
+}
+
+.safety-close {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+}
+
+.safety-close:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+}
+
+.safety-eyebrow {
+  color: #7dd3fc;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+
+.safety-dialog h2 {
+  margin-top: 8px;
+  color: #f8fafc;
+  font-size: clamp(21px, 4vw, 26px);
+  line-height: 1.16;
+  letter-spacing: -0.025em;
+}
+
+.safety-dialog > p {
+  margin-top: 12px;
+  color: #c5d0de;
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.safety-reminder {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 19px;
+  padding: 11px 12px;
+  border: 1px solid rgba(251, 191, 36, 0.18);
+  border-radius: 12px;
+  background: rgba(251, 191, 36, 0.075);
+  color: #fde68a;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.safety-reminder-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: #fbbf24;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.8);
+}
+
+.safety-footer {
+  margin-top: 17px;
+  color: #718096;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.15em;
+}
+
+@keyframes safety-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes safety-card-in {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
 @media (max-width: 720px) {
-  .location-card {
-    max-width: calc(100vw - 32px);
-  }
   .hud-controls {
-    top: auto;
-    bottom: 84px;
-    right: 12px;
+    top: 12px;
+    left: 12px;
+    gap: 6px;
+  }
+  .control-group {
+    padding: 6px 7px;
+    gap: 4px;
+  }
+  .hud-btn {
+    font-size: 10px;
+    padding: 5px 7px;
+  }
+  .traffic-panel {
+    min-width: 0;
+    width: 200px;
+  }
+  .signal-phase {
+    display: none;
   }
   .minimap-card {
-    display: none;
+    top: 12px;
+    right: 12px;
+    padding: 6px;
+  }
+  #minimap-canvas {
+    width: 150px;
+    height: 110px;
+  }
+  .minimap-card.expanded #minimap-canvas {
+    width: min(260px, calc(100vw - 36px));
+    height: auto;
+    aspect-ratio: 290 / 212;
+  }
+  .location-card {
+    right: 12px;
+    bottom: 12px;
+    width: 290px;
+  }
+  .hud-bottom-right {
+    left: 12px;
+    bottom: 12px;
   }
   .help-pill {
     display: none;

@@ -142,7 +142,7 @@ export function buildDetailsAndTraffic(scene) {
     { factory: () => createCombi(0xdc2626), route: ca109Through, seg: 0, s: 18, maxSpeed: 8.6, len: 5.0 },
     { factory: () => createSUV(0x78350f), route: ca109Through, seg: 1, s: 44, maxSpeed: 9.5, len: 4.6 },
     { factory: () => createBoxTruck(0x334155, 0xe2e8f0), route: unionThrough, seg: 0, s: 16, maxSpeed: 7.4, len: 6.4 },
-    { factory: () => createCar(0xfacc15, true), route: unionThrough, seg: 0, s: 42, maxSpeed: 9.6, len: 4.2 },
+    { factory: () => createCar(0xfacc15, true), route: unionThrough, seg: 0, s: 42, maxSpeed: 9.6, len: 4.2, accidentActor: true },
     { factory: () => createPickup(0x991b1b), route: dosDeMayoThrough, seg: 0, s: 14, maxSpeed: 9.7, len: 4.8 },
     { factory: () => createMototaxi(0x0284c7, 0xf1f5f9), route: dosDeMayoThrough, seg: 1, s: 48, maxSpeed: 8.6, len: 2.3 },
     { factory: () => createStakeTruck(0x1e40af, 0x854d0e), route: pardoThrough, seg: 0, s: 18, maxSpeed: 7.2, len: 6.6 },
@@ -164,6 +164,8 @@ export function buildDetailsAndTraffic(scene) {
       speed: spec.maxSpeed * 0.55,
       maxSpeed: spec.maxSpeed,
       length: spec.len,
+      braking: 5.5,
+      accidentActor: Boolean(spec.accidentActor),
       pos: new THREE.Vector3(),
       dir: new THREE.Vector3(0, 0, -1),
       yaw: 0,
@@ -172,6 +174,285 @@ export function buildDetailsAndTraffic(scene) {
     root.add(v.group);
     return v;
   });
+
+  const accidentVehicle = vehicles.find((vehicle) => vehicle.accidentActor);
+  const accidentIntersection = INTERSECTIONS[0];
+  const accidentCos = Math.cos(accidentIntersection.rotY);
+  const accidentSin = Math.sin(accidentIntersection.rotY);
+  const accidentToWorld = (lx, lz) => ({
+    x: accidentIntersection.x + lx * accidentCos + lz * accidentSin,
+    z: accidentIntersection.z - lx * accidentSin + lz * accidentCos,
+  });
+  const accidentRoutes = accidentVehicle.segs.slice(0, 2);
+  // The first plaza-side zebra crossing lies west of the junction center.
+  // The car's front reaches the child at this point on the crossing.
+  const childLaneX = -7.2;
+  const crosswalkAnchor = accidentToWorld(childLaneX + 4.2 * 0.5, 0);
+  let routeOffset = 0;
+  let bestRoutePoint = null;
+  for (let i = 0; i < accidentRoutes.length; i++) {
+    const seg = accidentRoutes[i];
+    const dx = seg.bx - seg.ax;
+    const dz = seg.bz - seg.az;
+    const t = Math.max(0, Math.min(1,
+      ((crosswalkAnchor.x - seg.ax) * dx + (crosswalkAnchor.z - seg.az) * dz) /
+        (seg.len * seg.len)
+    ));
+    const point = { x: seg.ax + dx * t, z: seg.az + dz * t };
+    const distanceSq = (point.x - crosswalkAnchor.x) ** 2 + (point.z - crosswalkAnchor.z) ** 2;
+    if (!bestRoutePoint || distanceSq < bestRoutePoint.distanceSq) {
+      bestRoutePoint = {
+        point,
+        distanceSq,
+        distance: routeOffset + seg.len * t,
+        segIdx: i,
+        dx,
+        dz,
+      };
+    }
+    routeOffset += seg.len;
+  }
+  const accidentCrossingDistance = bestRoutePoint.distance;
+  const accidentCarPoint = bestRoutePoint.point;
+  const childCollisionZ =
+    (accidentCarPoint.x - accidentIntersection.x) * accidentSin +
+    (accidentCarPoint.z - accidentIntersection.z) * accidentCos;
+  const accidentChildCurb = accidentToWorld(childLaneX, 10.5);
+  const plazaCos = Math.cos(GRID_ANGLE_RAD);
+  const plazaSin = Math.sin(GRID_ANGLE_RAD);
+  const accidentPlazaToWorld = (lx, lz) => ({
+    x: PLAZA_CENTER.x + lx * plazaCos + lz * plazaSin,
+    z: PLAZA_CENTER.z - lx * plazaSin + lz * plazaCos,
+  });
+  // Begin on the central radial walkway, beside the fountain rather than
+  // inside its basin, then follow the paving toward the NE street corner.
+  const accidentChildStart = accidentPlazaToWorld(20, -18);
+  const accidentWalkPoints = [
+    accidentChildStart,
+    accidentChildCurb,
+  ];
+  const accidentChildHit = accidentToWorld(childLaneX, childCollisionZ);
+  const accidentChildSpeed = 1.45;
+  const accidentApproachSpeed = 1.6;
+  const accidentCarSpeed = 4.0;
+  const accidentImpactKick = {
+    x: (bestRoutePoint.dx / accidentRoutes[bestRoutePoint.segIdx].len) * 0.72,
+    z: (bestRoutePoint.dz / accidentRoutes[bestRoutePoint.segIdx].len) * 0.72,
+  };
+  const accidentContactTime = Math.hypot(
+    accidentChildHit.x - accidentChildCurb.x,
+    accidentChildHit.z - accidentChildCurb.z
+  ) / accidentChildSpeed;
+  const accidentCarStartDistance = Math.max(0, accidentCrossingDistance - accidentCarSpeed * accidentContactTime);
+  const accidentPed = createAnimatedPedestrian(0x2563eb, 0x293241);
+  accidentPed.group.scale.setScalar(0.78);
+  accidentPed.group.position.set(accidentChildStart.x, 0.22, accidentChildStart.z);
+  accidentPed.group.rotation.y = Math.atan2(-accidentSin, -accidentCos);
+  accidentPed.torso.rotation.x = 0.24;
+  accidentPed.head.rotation.x = 0.42;
+  const phone = new THREE.Mesh(
+    new THREE.BoxGeometry(0.15, 0.23, 0.045),
+    new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.32, metalness: 0.35 })
+  );
+  phone.position.set(0.13, 1.05, 0.29);
+  phone.rotation.x = 0.18;
+  accidentPed.group.add(phone);
+  const phoneScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.105, 0.17),
+    new THREE.MeshBasicMaterial({ color: 0x7dd3fc, toneMapped: false })
+  );
+  phoneScreen.position.set(0.13, 1.05, 0.315);
+  phoneScreen.rotation.x = 0.18;
+  accidentPed.group.add(phoneScreen);
+  const phoneArm = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.045, 0.055, 0.42, 8),
+    new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.85 })
+  );
+  phoneArm.position.set(0.13, 0.91, 0.16);
+  phoneArm.rotation.x = -0.62;
+  phoneArm.rotation.z = -0.12;
+  accidentPed.group.add(phoneArm);
+  const childHaloMat = new THREE.MeshStandardMaterial({
+    color: 0x67e8f9,
+    emissive: 0x06b6d4,
+    emissiveIntensity: 3.2,
+    roughness: 0.25,
+    metalness: 0.25,
+  });
+  const childHalo = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.075, 10, 28), childHaloMat);
+  childHalo.position.set(0, 1.88, 0);
+  childHalo.rotation.x = Math.PI / 2;
+  accidentPed.group.add(childHalo);
+  accidentPed.halo = childHalo;
+  accidentPed.haloMat = childHaloMat;
+  accidentPed.glow = new THREE.PointLight(0x22d3ee, 3.2, 4.5, 2);
+  accidentPed.glow.position.set(0, 1.2, 0);
+  accidentPed.group.add(accidentPed.glow);
+  accidentPed.group.visible = false;
+  root.add(accidentPed.group);
+
+  const accident = { state: 'idle', elapsed: 0, home: null, walkIndex: 1 };
+  const firstAccidentRouteLength = accidentRoutes[0].len;
+  const accidentRouteLength = accidentRoutes.reduce((sum, seg) => sum + seg.len, 0);
+
+  function placeAccidentCarAtDistance(distance) {
+    const routeDistance = THREE.MathUtils.clamp(distance, 0, accidentRouteLength);
+    if (routeDistance <= firstAccidentRouteLength) {
+      accidentVehicle.segIdx = 0;
+      accidentVehicle.s = routeDistance;
+    } else {
+      accidentVehicle.segIdx = 1;
+      accidentVehicle.s = routeDistance - firstAccidentRouteLength;
+    }
+    computeSegTransform(accidentVehicle, 0);
+  }
+
+  function getAccidentCarDistance() {
+    return accidentVehicle.segIdx === 0
+      ? accidentVehicle.s
+      : firstAccidentRouteLength + accidentVehicle.s;
+  }
+
+  function setAccidentMode(enabled) {
+    if (enabled && accident.state === 'idle') {
+      accident.home = {
+        segIdx: accidentVehicle.segIdx,
+        s: accidentVehicle.s,
+        speed: accidentVehicle.speed,
+      };
+      accident.state = 'approach';
+      accident.elapsed = 0;
+      accident.walkIndex = 1;
+      accidentVehicle.group.visible = false;
+      accidentPed.group.visible = true;
+      accidentPed.group.position.set(accidentChildStart.x, 0.22, accidentChildStart.z);
+      const first = accidentWalkPoints[accident.walkIndex];
+      accidentPed.group.rotation.set(0,
+        Math.atan2(first.x - accidentChildStart.x, first.z - accidentChildStart.z), 0);
+      return;
+    }
+
+    if (!enabled && accident.state !== 'idle') {
+      accident.state = 'idle';
+      accident.elapsed = 0;
+      accidentPed.group.visible = false;
+      accidentPed.group.rotation.set(0, 0, 0);
+      accidentPed.group.position.set(accidentChildStart.x, 0.22, accidentChildStart.z);
+      accidentPed.leftLeg.rotation.x = 0;
+      accidentPed.rightLeg.rotation.x = 0;
+      if (accident.home) {
+        accidentVehicle.segIdx = accident.home.segIdx;
+        accidentVehicle.s = accident.home.s;
+        accidentVehicle.speed = accident.home.speed;
+        accidentVehicle.group.visible = true;
+        accidentVehicle.brakeMat.emissiveIntensity = 0.25;
+        computeSegTransform(accidentVehicle, 0);
+      }
+      accident.home = null;
+    }
+  }
+
+  function updateAccident(dt, signalCtrl) {
+    if (accident.state === 'idle') return;
+
+    if (accident.state === 'stopped') return;
+
+    if (accident.state === 'impact') {
+      accident.elapsed += dt;
+      const t = Math.min(1, accident.elapsed / 0.5);
+      const eased = t * (2 - t);
+      accidentPed.group.position.set(
+        accidentChildHit.x + accidentImpactKick.x * eased,
+        0.22 + Math.sin(Math.PI * t) * 0.28,
+        accidentChildHit.z + accidentImpactKick.z * eased
+      );
+      accidentPed.group.rotation.z = Math.PI * 0.43 * eased;
+      if (accident.elapsed >= 5) accident.state = 'stopped';
+      return;
+    }
+
+    if (accident.state === 'approach') {
+      accident.elapsed += dt;
+      const target = accidentWalkPoints[accident.walkIndex];
+      const dx = target.x - accidentPed.group.position.x;
+      const dz = target.z - accidentPed.group.position.z;
+      const distance = Math.hypot(dx, dz);
+      if (distance <= accidentApproachSpeed * dt || distance < 0.05) {
+        accidentPed.group.position.set(target.x, 0.22, target.z);
+        accident.walkIndex += 1;
+        if (accident.walkIndex >= accidentWalkPoints.length) {
+          accident.state = 'waiting';
+          accident.elapsed = 0;
+          accidentPed.group.rotation.y = Math.atan2(
+            accidentChildHit.x - accidentChildCurb.x,
+            accidentChildHit.z - accidentChildCurb.z
+          );
+          accidentPed.leftLeg.rotation.x = 0;
+          accidentPed.rightLeg.rotation.x = 0;
+          return;
+        }
+      } else {
+        accidentPed.group.position.x += (dx / distance) * accidentApproachSpeed * dt;
+        accidentPed.group.position.z += (dz / distance) * accidentApproachSpeed * dt;
+      }
+      accidentPed.group.rotation.y = Math.atan2(dx, dz);
+      accidentPed.phase = (accidentPed.phase || 0) + dt * 8.5;
+      accidentPed.haloMat.emissiveIntensity = 2.6 + (Math.sin(accident.elapsed * 5) + 1) * 1.1;
+      const approachSwing = Math.sin(accidentPed.phase) * 0.42;
+      accidentPed.leftLeg.rotation.x = approachSwing;
+      accidentPed.rightLeg.rotation.x = -approachSwing;
+      return;
+    }
+
+    if (accident.state === 'waiting') {
+      const state = signalCtrl.getIntersectionState(0);
+      if (
+        !signalCtrl.isCautionBlink() &&
+        state.ewVeh === 'green' &&
+        state.ewPed === 'red' &&
+        state.remaining >= Math.ceil(accidentContactTime + 2)
+      ) {
+        accident.state = 'walking';
+        accident.elapsed = 0;
+        accidentVehicle.group.visible = true;
+        placeAccidentCarAtDistance(accidentCarStartDistance);
+        accidentVehicle.speed = accidentCarSpeed;
+        accidentVehicle.brakeMat.emissiveIntensity = 0.25;
+      }
+      return;
+    }
+
+    accident.elapsed += dt;
+    const progress = Math.min(1, accident.elapsed / accidentContactTime);
+    accidentPed.group.position.set(
+      THREE.MathUtils.lerp(accidentChildCurb.x, accidentChildHit.x, progress),
+      0.22,
+      THREE.MathUtils.lerp(accidentChildCurb.z, accidentChildHit.z, progress)
+    );
+    accidentPed.phase = (accidentPed.phase || 0) + dt * 8.5;
+    accidentPed.haloMat.emissiveIntensity = 2.6 + (Math.sin(accident.elapsed * 5) + 1) * 1.1;
+    const legSwing = Math.sin(accidentPed.phase) * 0.42;
+    accidentPed.leftLeg.rotation.x = legSwing;
+    accidentPed.rightLeg.rotation.x = -legSwing;
+
+    placeAccidentCarAtDistance(Math.min(
+      accidentCrossingDistance,
+      getAccidentCarDistance() + accidentVehicle.speed * dt
+    ));
+    computeSegTransform(accidentVehicle, dt);
+
+    if (progress >= 1) {
+      accident.state = 'impact';
+      accident.elapsed = 0;
+      placeAccidentCarAtDistance(accidentCrossingDistance);
+      accidentVehicle.speed = 0;
+      accidentVehicle.brakeMat.emissiveIntensity = 3.2;
+      accidentPed.group.position.set(accidentChildHit.x, 0.22, accidentChildHit.z);
+      accidentPed.group.rotation.z = Math.PI * 0.43;
+      accidentPed.leftLeg.rotation.x = 0.9;
+      accidentPed.rightLeg.rotation.x = -0.5;
+    }
+  }
 
   // 4. Rule-Following Crosswalk Pedestrians (28 pedestrians across all 4 corners!)
   const crosswalkPeds = [];
@@ -208,7 +489,8 @@ export function buildDetailsAndTraffic(scene) {
         axis: cfg.axis,
         a: new THREE.Vector3(cfg.a.x, 0.22, cfg.a.z),
         b: new THREE.Vector3(cfg.b.x, 0.22, cfg.b.z),
-        t: (cfg.t + interIdx * 0.19) % 1,
+        // Start on the curb and wait for the walk signal before entering the crosswalk.
+        t: cfg.dir > 0 ? 0 : 1,
         dir: cfg.dir,
         phase: Math.random() * Math.PI * 2,
       });
@@ -274,10 +556,11 @@ export function buildDetailsAndTraffic(scene) {
 
   scene.add(root);
 
-  return function updateTrafficAndPeds(dt, signalCtrl) {
+  function updateTrafficAndPeds(dt, signalCtrl) {
     // 1) Update all 30 vehicles obeying signals, stop lines & vehicle-ahead spacing
     for (let i = 0; i < vehicles.length; i++) {
       const v = vehicles[i];
+      if (v.accidentActor && accident.state !== 'idle') continue;
       const seg = v.segs[v.segIdx];
       let targetSpeed = v.maxSpeed;
 
@@ -288,12 +571,18 @@ export function buildDetailsAndTraffic(scene) {
         const lightColor = seg.axis === 'ns' ? st.nsVeh : st.ewVeh;
         const distToStop = seg.len - stopAdjust - v.s;
 
-        if (signalCtrl.isCautionBlink()) {
-          if (distToStop > 0 && distToStop < 16) targetSpeed = Math.min(targetSpeed, 4.6);
-        } else if (lightColor === 'red' || (lightColor === 'yellow' && distToStop > 0.6)) {
-          if (distToStop >= -0.4 && distToStop < 26) {
-            targetSpeed = Math.min(targetSpeed, Math.max(0, distToStop * 0.72 - 0.12));
-            if (distToStop < 0.75) targetSpeed = 0;
+        if (distToStop > 0 && distToStop < 32) {
+          if (signalCtrl.isCautionBlink()) {
+            // Flashing amber means yield and cross slowly after checking, not stop forever.
+            targetSpeed = Math.min(targetSpeed, 3.2 + Math.max(0, distToStop - 5) * 0.22);
+          } else if (lightColor === 'red') {
+            targetSpeed = Math.min(targetSpeed, Math.sqrt(2 * v.braking * Math.max(0, distToStop - 0.35)));
+          } else if (lightColor === 'yellow') {
+            // Drivers already inside their stopping distance continue through the junction.
+            const stoppingDistance = (v.speed * v.speed) / (2 * v.braking) + 1.5;
+            if (distToStop > stoppingDistance) {
+              targetSpeed = Math.min(targetSpeed, Math.sqrt(2 * v.braking * Math.max(0, distToStop - 0.35)));
+            }
           }
         }
       }
@@ -315,16 +604,30 @@ export function buildDetailsAndTraffic(scene) {
         const fwd = dx * v.dir.x + dz * v.dir.z;
         const lat = Math.abs(dx * -v.dir.z + dz * v.dir.x);
         if (fwd > 0.5 && lat < 1.85) {
-          const minCenterGap = (v.length + other.length) * 0.5 + 2.0;
-          if (fwd < minCenterGap) {
-            targetSpeed = 0;
-          } else {
-            targetSpeed = Math.min(targetSpeed, Math.max(0, (fwd - minCenterGap) * 1.05));
+          const minCenterGap = (v.length + other.length) * 0.5 + 2.2;
+          const usableGap = fwd - minCenterGap;
+          targetSpeed = Math.min(targetSpeed, Math.sqrt(2 * v.braking * Math.max(0, usableGap)));
+        }
+      }
+
+      // Vehicles taking a corner must yield to pedestrians already in that crosswalk.
+      const nextSeg = v.segs[(v.segIdx + 1) % v.segs.length];
+      const isTurningAtIntersection = seg.interIdx !== null && nextSeg.interIdx === seg.interIdx &&
+        seg.axis !== nextSeg.axis;
+      if (isTurningAtIntersection) {
+        for (const ped of crosswalkPeds) {
+          if (ped.interIdx !== seg.interIdx || ped.t <= 0.12 || ped.t >= 0.88) continue;
+          const dx = ped.group.position.x - v.pos.x;
+          const dz = ped.group.position.z - v.pos.z;
+          const fwd = dx * v.dir.x + dz * v.dir.z;
+          const lateral = Math.abs(dx * -v.dir.z + dz * v.dir.x);
+          if (fwd > -1 && fwd < 10 && lateral < 2.1) {
+            targetSpeed = Math.min(targetSpeed, Math.sqrt(2 * v.braking * Math.max(0, fwd - 1.8)));
           }
         }
       }
 
-      const accel = targetSpeed > v.speed ? 4.4 : 9.2;
+      const accel = targetSpeed > v.speed ? 2.2 : v.braking;
       const braking = targetSpeed < v.speed - 0.35 || targetSpeed < 0.25;
       if (v.speed < targetSpeed) {
         v.speed = Math.min(targetSpeed, v.speed + accel * dt);
@@ -396,7 +699,19 @@ export function buildDetailsAndTraffic(scene) {
       const tgt = st.dir > 0 ? st.b : st.a;
       st.group.rotation.y = Math.atan2(tgt.x - st.group.position.x, tgt.z - st.group.position.z);
     }
-  };
+    updateAccident(dt, signalCtrl);
+  }
+
+  updateTrafficAndPeds.setAccidentMode = setAccidentMode;
+  updateTrafficAndPeds.getAccidentState = () => accident.state;
+  updateTrafficAndPeds.getAccidentElapsed = () => accident.elapsed;
+  updateTrafficAndPeds.getAccidentFollowPose = () => ({
+    x: accidentPed.group.position.x,
+    y: accidentPed.group.position.y,
+    z: accidentPed.group.position.z,
+    yaw: accidentPed.group.rotation.y,
+  });
+  return updateTrafficAndPeds;
 }
 
 function computeSegTransform(v, dt) {
@@ -797,5 +1112,5 @@ function createAnimatedPedestrian(topColor, bottomColor, x = 0, y = 0, z = 0, ro
   head.castShadow = true;
   g.add(head);
 
-  return { group: g, leftLeg, rightLeg };
+  return { group: g, leftLeg, rightLeg, torso, head, phase: 0 };
 }
