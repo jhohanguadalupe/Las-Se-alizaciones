@@ -250,28 +250,24 @@ export function buildDetailsAndTraffic(scene) {
   accidentPed.group.rotation.y = Math.atan2(-accidentSin, -accidentCos);
   accidentPed.torso.rotation.x = 0.24;
   accidentPed.head.rotation.x = 0.42;
+  accidentPed.head.rotation.y = -0.18;
+  accidentPed.rightArm.rotation.x = -0.52;
+  accidentPed.rightElbow.rotation.x = -0.9;
+  accidentPed.rightArm.rotation.z = -0.18;
   const phone = new THREE.Mesh(
-    new THREE.BoxGeometry(0.15, 0.23, 0.045),
+    new THREE.BoxGeometry(0.15, 0.22, 0.045),
     new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.32, metalness: 0.35 })
   );
-  phone.position.set(0.13, 1.05, 0.29);
-  phone.rotation.x = 0.18;
-  accidentPed.group.add(phone);
+  phone.position.set(0, 0, 0.075);
+  phone.rotation.x = 1.38;
+  accidentPed.rightWrist.add(phone);
   const phoneScreen = new THREE.Mesh(
     new THREE.PlaneGeometry(0.105, 0.17),
     new THREE.MeshBasicMaterial({ color: 0x7dd3fc, toneMapped: false })
   );
-  phoneScreen.position.set(0.13, 1.05, 0.315);
-  phoneScreen.rotation.x = 0.18;
-  accidentPed.group.add(phoneScreen);
-  const phoneArm = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.045, 0.055, 0.42, 8),
-    new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.85 })
-  );
-  phoneArm.position.set(0.13, 0.91, 0.16);
-  phoneArm.rotation.x = -0.62;
-  phoneArm.rotation.z = -0.12;
-  accidentPed.group.add(phoneArm);
+  phoneScreen.position.set(0, 0, 0.099);
+  phoneScreen.rotation.x = 1.38;
+  accidentPed.rightWrist.add(phoneScreen);
   const childHaloMat = new THREE.MeshStandardMaterial({
     color: 0x67e8f9,
     emissive: 0x06b6d4,
@@ -340,6 +336,8 @@ export function buildDetailsAndTraffic(scene) {
       accidentPed.group.position.set(accidentChildStart.x, 0.22, accidentChildStart.z);
       accidentPed.leftLeg.rotation.x = 0;
       accidentPed.rightLeg.rotation.x = 0;
+      accidentPed.leftArm.rotation.x = 0;
+      accidentPed.leftElbow.rotation.x = 0;
       if (accident.home) {
         accidentVehicle.segIdx = accident.home.segIdx;
         accidentVehicle.s = accident.home.s;
@@ -389,6 +387,9 @@ export function buildDetailsAndTraffic(scene) {
           );
           accidentPed.leftLeg.rotation.x = 0;
           accidentPed.rightLeg.rotation.x = 0;
+          accidentPed.leftArm.rotation.x = 0;
+          accidentPed.torso.position.y = 1.15;
+          accidentPed.head.position.y = 1.62;
           return;
         }
       } else {
@@ -401,6 +402,9 @@ export function buildDetailsAndTraffic(scene) {
       const approachSwing = Math.sin(accidentPed.phase) * 0.42;
       accidentPed.leftLeg.rotation.x = approachSwing;
       accidentPed.rightLeg.rotation.x = -approachSwing;
+      accidentPed.leftArm.rotation.x = approachSwing * 0.62;
+      accidentPed.torso.position.y = 1.15 + Math.abs(Math.sin(accidentPed.phase * 2)) * 0.025;
+      accidentPed.head.position.y = 1.62 + Math.abs(Math.sin(accidentPed.phase * 2)) * 0.025;
       return;
     }
 
@@ -434,6 +438,9 @@ export function buildDetailsAndTraffic(scene) {
     const legSwing = Math.sin(accidentPed.phase) * 0.42;
     accidentPed.leftLeg.rotation.x = legSwing;
     accidentPed.rightLeg.rotation.x = -legSwing;
+    accidentPed.leftArm.rotation.x = legSwing * 0.62;
+    accidentPed.torso.position.y = 1.15 + Math.abs(Math.sin(accidentPed.phase * 2)) * 0.025;
+    accidentPed.head.position.y = 1.62 + Math.abs(Math.sin(accidentPed.phase * 2)) * 0.025;
 
     placeAccidentCarAtDistance(Math.min(
       accidentCrossingDistance,
@@ -451,6 +458,8 @@ export function buildDetailsAndTraffic(scene) {
       accidentPed.group.rotation.z = Math.PI * 0.43;
       accidentPed.leftLeg.rotation.x = 0.9;
       accidentPed.rightLeg.rotation.x = -0.5;
+      accidentPed.leftArm.rotation.x = -0.8;
+      accidentPed.leftElbow.rotation.x = -0.4;
     }
   }
 
@@ -659,6 +668,10 @@ export function buildDetailsAndTraffic(scene) {
       if (waitingAtCurb) {
         ped.leftLeg.rotation.x = 0;
         ped.rightLeg.rotation.x = 0;
+        ped.leftArm.rotation.x = 0;
+        ped.rightArm.rotation.x = 0;
+        ped.torso.position.y = 1.15;
+        ped.head.position.y = 1.62;
       } else {
         const inStreet = ped.t > 0.14 && ped.t < 0.86;
         const speed = inStreet && pedLight !== 'green' ? 0.175 : 0.125;
@@ -674,6 +687,10 @@ export function buildDetailsAndTraffic(scene) {
         const swing = Math.sin(ped.phase) * 0.48;
         ped.leftLeg.rotation.x = swing;
         ped.rightLeg.rotation.x = -swing;
+        ped.leftArm.rotation.x = swing * 0.62;
+        ped.rightArm.rotation.x = -swing * 0.62;
+        ped.torso.position.y = 1.15 + Math.abs(Math.sin(ped.phase * 2)) * 0.025;
+        ped.head.position.y = 1.62 + Math.abs(Math.sin(ped.phase * 2)) * 0.025;
       }
 
       ped.group.position.lerpVectors(ped.a, ped.b, ped.t);
@@ -695,6 +712,10 @@ export function buildDetailsAndTraffic(scene) {
       const swing = Math.sin(st.phase) * 0.44;
       st.leftLeg.rotation.x = swing;
       st.rightLeg.rotation.x = -swing;
+      st.leftArm.rotation.x = swing * 0.62;
+      st.rightArm.rotation.x = -swing * 0.62;
+      st.torso.position.y = 1.15 + Math.abs(Math.sin(st.phase * 2)) * 0.025;
+      st.head.position.y = 1.62 + Math.abs(Math.sin(st.phase * 2)) * 0.025;
       st.group.position.lerpVectors(st.a, st.b, st.t);
       const tgt = st.dir > 0 ? st.b : st.a;
       st.group.rotation.y = Math.atan2(tgt.x - st.group.position.x, tgt.z - st.group.position.z);
@@ -1086,15 +1107,55 @@ function createAnimatedPedestrian(topColor, bottomColor, x = 0, y = 0, z = 0, ro
   g.rotation.y = rotY;
 
   const legMat = new THREE.MeshStandardMaterial({ color: bottomColor, roughness: 0.88 });
-  const leftLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.82, 8), legMat);
-  leftLeg.position.set(-0.09, 0.41, 0);
-  leftLeg.castShadow = true;
-  g.add(leftLeg);
+  const shoeMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.84 });
+  const createLeg = (side) => {
+    const hip = new THREE.Group();
+    hip.position.set(side * 0.09, 0.78, 0);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.062, 0.78, 9), legMat);
+    leg.position.y = -0.39;
+    leg.castShadow = true;
+    hip.add(leg);
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.085, 0.27), shoeMat);
+    shoe.position.set(0, -0.74, 0.065);
+    shoe.castShadow = true;
+    hip.add(shoe);
+    g.add(hip);
+    return hip;
+  };
+  const leftLeg = createLeg(-1);
+  const rightLeg = createLeg(1);
 
-  const rightLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.82, 8), legMat);
-  rightLeg.position.set(0.09, 0.41, 0);
-  rightLeg.castShadow = true;
-  g.add(rightLeg);
+  const armMat = new THREE.MeshStandardMaterial({ color: topColor, roughness: 0.82 });
+  const handMat = new THREE.MeshStandardMaterial({ color: 0xc99c7c, roughness: 0.78 });
+  const createArm = (side) => {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * 0.23, 1.4, 0);
+    shoulder.rotation.z = side * -0.045;
+
+    const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.064, 0.42, 9), armMat);
+    upperArm.position.y = -0.21;
+    upperArm.castShadow = true;
+    shoulder.add(upperArm);
+
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.42;
+    shoulder.add(elbow);
+    const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.05, 0.34, 9), armMat);
+    forearm.position.y = -0.17;
+    forearm.castShadow = true;
+    elbow.add(forearm);
+
+    const wrist = new THREE.Group();
+    wrist.position.y = -0.34;
+    elbow.add(wrist);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.073, 10, 8), handMat);
+    hand.scale.set(0.82, 1, 0.72);
+    wrist.add(hand);
+    g.add(shoulder);
+    return { shoulder, elbow, wrist };
+  };
+  const leftArmParts = createArm(-1);
+  const rightArmParts = createArm(1);
 
   const torso = new THREE.Mesh(
     new THREE.CylinderGeometry(0.18, 0.16, 0.65, 8),
@@ -1112,5 +1173,18 @@ function createAnimatedPedestrian(topColor, bottomColor, x = 0, y = 0, z = 0, ro
   head.castShadow = true;
   g.add(head);
 
-  return { group: g, leftLeg, rightLeg, torso, head, phase: 0 };
+  return {
+    group: g,
+    leftLeg,
+    rightLeg,
+    leftArm: leftArmParts.shoulder,
+    rightArm: rightArmParts.shoulder,
+    leftElbow: leftArmParts.elbow,
+    rightElbow: rightArmParts.elbow,
+    leftWrist: leftArmParts.wrist,
+    rightWrist: rightArmParts.wrist,
+    torso,
+    head,
+    phase: 0,
+  };
 }
