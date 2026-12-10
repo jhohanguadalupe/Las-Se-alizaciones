@@ -26,11 +26,6 @@ export function buildHeroBuildings(scene, textures) {
   const windowFrameDark = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.6 });
   const terracottaRoof = new THREE.MeshStandardMaterial({ map: textures.terracottaRoof, roughness: 0.8 });
   const calaminaRoof = new THREE.MeshStandardMaterial({ map: textures.calaminaRoof, roughness: 0.52, metalness: 0.35 });
-  const blackNetting = new THREE.MeshStandardMaterial({
-    map: textures.blackNetting,
-    roughness: 0.92,
-    side: THREE.DoubleSide,
-  });
   const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0xb7b5ae, roughness: 0.88 });
   const yellowCurb = new THREE.MeshStandardMaterial({ color: 0xc2922a, roughness: 0.82 });
 
@@ -115,33 +110,7 @@ export function buildHeroBuildings(scene, textures) {
     }
   }
 
-  // Black construction shade netting ("malla negra") + wooden poles wrapping ground floor (W & N faces)
-  const netW = new THREE.Mesh(new THREE.PlaneGeometry(74.2, 3.05, 24, 1), blackNetting);
-  netW.rotation.y = -Math.PI / 2;
-  netW.position.set(-10.42, 1.52, 0);
-  netW.castShadow = true;
-  eastGroup.add(netW);
-
-  const netN = new THREE.Mesh(new THREE.PlaneGeometry(20.6, 3.05, 8, 1), blackNetting);
-  netN.rotation.y = Math.PI;
-  netN.position.set(-0.1, 1.52, -37.42);
-  netN.castShadow = true;
-  eastGroup.add(netN);
-
-  // Wooden poles supporting the netting (neatly inside sidewalk curb)
-  for (let z = -37; z <= 37; z += 4.6) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.35, 6), darkWood);
-    pole.position.set(-10.42, 1.67, z);
-    pole.rotation.z = 0.04;
-    pole.castShadow = true;
-    eastGroup.add(pole);
-  }
-  for (let x = -10.2; x <= 10; x += 4.5) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 3.35, 6), darkWood);
-    pole.position.set(x, 1.67, -37.42);
-    pole.rotation.x = -0.04;
-    eastGroup.add(pole);
-  }
+  // The blue ground-floor facade stays unobstructed, matching the reference photo.
 
   // Church Bell Tower rising behind the east colonial facade (seen in step_8_shot_3.png!)
   const bellTower = new THREE.Mesh(new THREE.BoxGeometry(6.5, 19.5, 6.5), stuccoMats.cream);

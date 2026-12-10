@@ -10,7 +10,6 @@ import {
 } from './geo/geoMath.js';
 import {
   createBeigePaverTexture,
-  createBlackNettingTexture,
   createCalaminaTexture,
   createConcreteRoadTexture,
   createFlagstoneTextures,
@@ -85,7 +84,6 @@ async function init() {
     concreteRoad: createConcreteRoadTexture(12, 12),
     terracottaRoof: createTerracottaRoofTexture(5, 3),
     calaminaRoof: createCalaminaTexture(6, 3),
-    blackNetting: createBlackNettingTexture(),
     stuccoBump: createStuccoBumpTexture(),
   };
 
