@@ -132,7 +132,7 @@ async function init() {
   buildTerrain(scene, getHeight, satCenterTex, satValleyTex, satMeta);
   buildCityGrid(scene, osmData, getHeight, textures, satCenterImg, satMeta.satCenterBounds);
   const { lampBulbs } = buildPlaza(scene, textures);
-  buildHeroBuildings(scene, textures);
+  const heroArchitecture = buildHeroBuildings(scene, textures);
   buildTrafficMarkingsAndSigns(scene);
   const signalCtrl = createSignalController();
   const updateTrafficLights = buildTrafficLights(scene);
@@ -246,6 +246,43 @@ async function init() {
       helpPill.textContent = 'Vista elevada de la Plaza de Armas · Arrastra para orbitar';
     }
   }
+
+  function focusArchitecturePlace(objectName, localTarget, localCamera, helpText) {
+    const anchor = heroArchitecture.getObjectByName(objectName);
+    if (!anchor) return;
+    scene.updateMatrixWorld(true);
+    const target = anchor.localToWorld(localTarget.clone());
+    const cameraPosition = anchor.localToWorld(localCamera.clone());
+    activeMode = 'aerial';
+    orbit.enabled = true;
+    camera.fov = 52;
+    camera.updateProjectionMatrix();
+    orbit.target.copy(target);
+    camera.position.copy(cameraPosition);
+    camera.lookAt(target);
+    orbit.update();
+    document.querySelectorAll('#camera-modes .hud-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.mode === 'aerial');
+    });
+    helpPill.textContent = `${helpText} · Arrastra para orbitar y usa la rueda para acercar`;
+  }
+
+  document.getElementById('btn-go-construction').addEventListener('click', () => {
+    focusArchitecturePlace(
+      'PlazaSchoolConstructionSite',
+      new THREE.Vector3(9.2, 4.0, 0),
+      new THREE.Vector3(18, 12, -23),
+      'Zona de construcción del colegio'
+    );
+  });
+  document.getElementById('btn-go-school').addEventListener('click', () => {
+    focusArchitecturePlace(
+      'SchoolZoneSignOppositeCorner',
+      new THREE.Vector3(15, 3.7, -10.45),
+      new THREE.Vector3(38, 13, 8),
+      'Vista de la fachada y los letreros escolares'
+    );
+  });
 
   // Pointer drag for Street View & Walk first-person 360 look
   canvas.addEventListener('pointerdown', (e) => {
@@ -403,6 +440,8 @@ async function init() {
     const controlsLocked = state !== 'idle';
     document.getElementById('btn-phase-next').disabled = controlsLocked;
     btnCaution.disabled = controlsLocked;
+    document.getElementById('btn-go-construction').disabled = controlsLocked;
+    document.getElementById('btn-go-school').disabled = controlsLocked;
     document.querySelectorAll('#camera-modes .hud-btn').forEach((btn) => {
       btn.disabled = controlsLocked;
     });
@@ -502,6 +541,7 @@ async function init() {
         updateTrafficLights(signalCtrl);
       }
     }
+    heroArchitecture.userData.update?.(dt);
     updateAccidentHud();
     updateSafetyPrompt();
 

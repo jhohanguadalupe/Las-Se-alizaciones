@@ -8,6 +8,7 @@ import { GRID_ANGLE_RAD } from '../geo/geoMath.js';
 export function buildHeroBuildings(scene, textures) {
   const root = new THREE.Group();
   root.name = 'HeroArchitecture';
+  let constructionUpdate = () => {};
 
   const stuccoMats = {
     white: makeWallMat(0xf0f1ed, textures),
@@ -190,7 +191,8 @@ export function buildHeroBuildings(scene, textures) {
   // 3. NE CORNER BUILDING (Across CA-109, 3-story white modern + terracotta front roof + water tank)
   // =========================================================================
   const neGroup = makeGridGroup(25, -26.5);
-  addSidewalk(neGroup, -1.5, 11.2, 26, 2.4, sidewalkMat, yellowCurb);
+  addSidewalk(neGroup, 0, 11.2, 36, 2.4, sidewalkMat, yellowCurb);
+  const neBuildingStart = neGroup.children.length;
 
   const neBody = new THREE.Mesh(new THREE.BoxGeometry(23, 10.4, 19), stuccoMats.white);
   neBody.position.set(0, 5.2, 0);
@@ -246,6 +248,16 @@ export function buildHeroBuildings(scene, textures) {
   waterTank.castShadow = true;
   neGroup.add(waterTank);
 
+  // Replace the flat-roof white house (with its rooftop tank) identified in the screenshot.
+  for (const oldHousePart of neGroup.children.slice(neBuildingStart)) oldHousePart.visible = false;
+  const schoolSiteGroup = new THREE.Group();
+  schoolSiteGroup.name = 'SchoolCornerSite';
+  schoolSiteGroup.rotation.y = -Math.PI / 2;
+  neGroup.add(schoolSiteGroup);
+  buildSchoolBuilding(schoolSiteGroup, 0, terracottaRoof, darkGlass);
+  addSchoolRoadSign(schoolSiteGroup, -15, 'SchoolZoneSign');
+  addSchoolRoadSign(schoolSiteGroup, 15, 'SchoolZoneSignOppositeCorner');
+
   // North along CA-109 behind NE corner: red-brick 3-story building (seen in step_8_shot_1.png)
   const northBrick = new THREE.Mesh(new THREE.BoxGeometry(16, 10.5, 18), stuccoMats.brick);
   northBrick.position.set(-1.5, 5.25, -24);
@@ -282,7 +294,8 @@ export function buildHeroBuildings(scene, textures) {
   for (const b of westSpecs) {
     addColonialHouse(westRowGroup, 0, b.z, 17, b.w, b.h, 0, b.mat, b.roof, b.dado, darkWood, darkGlass, b.balc, 'E');
   }
-
+  // Keep the separate construction house on the blue facade west of the plaza.
+  constructionUpdate = addConstructionSite(westRowGroup, 8.2, 0);
   // South side of Plaza (Jirón Pardo, facing North onto Plaza, including the 1-story white/blue house at south end of CA-109!)
   const southRowGroup = makeGridGroup(-43, 98);
   addSidewalk(southRowGroup, 0, -9.8, 110, 2.6, sidewalkMat, yellowCurb);
@@ -325,7 +338,439 @@ export function buildHeroBuildings(scene, textures) {
   void eastRoof;
 
   scene.add(root);
+  root.userData.update = constructionUpdate;
   return root;
+}
+
+function buildSchoolBuilding(parent, centerZ, roofMat, darkGlass) {
+  const school = new THREE.Group();
+  school.name = 'SchoolOnOpenPlazaCorner';
+  school.position.z = centerZ;
+  parent.add(school);
+
+  const cream = new THREE.MeshStandardMaterial({ color: 0xf0eee5, roughness: 0.88 });
+  const schoolRed = new THREE.MeshStandardMaterial({ color: 0xa94236, roughness: 0.82 });
+  const trimRed = new THREE.MeshStandardMaterial({ color: 0x8f302b, roughness: 0.78 });
+  const foundation = new THREE.MeshStandardMaterial({ color: 0x777d7b, roughness: 0.92 });
+
+  const length = 34;
+  const depth = 17;
+  const height = 7.4;
+  const body = new THREE.Mesh(new THREE.BoxGeometry(depth, height, length), cream);
+  body.position.y = height / 2;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  school.add(body);
+  addGabledRoof(school, 0, height, 0, depth + 1, length + 1.1, 2.0, roofMat, false);
+
+  // Long cream facade with the red structural rhythm shown in the reference.
+  const frontX = depth / 2 + 0.08;
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.58, length), foundation);
+  plinth.position.set(frontX, 0.32, 0);
+  school.add(plinth);
+  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.32, length + 0.15), schoolRed);
+  belt.position.set(frontX, height - 0.38, 0);
+  school.add(belt);
+  for (let z = -16.5; z <= 16.5; z += 3.3) {
+    const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.26, height - 0.62, 0.34), schoolRed);
+    pilaster.position.set(frontX + 0.03, (height + 0.58) / 2, z);
+    pilaster.castShadow = true;
+    school.add(pilaster);
+  }
+
+  const bayCenters = [];
+  for (let z = -14; z <= 14; z += 3.5) bayCenters.push(z);
+  bayCenters.forEach((z, index) => {
+    if (index === Math.floor(bayCenters.length / 2)) {
+      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.05, 2.0), trimRed);
+      doorFrame.position.set(frontX + 0.13, 1.7, z);
+      school.add(doorFrame);
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.75, 1.62), schoolRed);
+      door.position.set(frontX + 0.26, 1.65, z);
+      school.add(door);
+      const doorInset = new THREE.Mesh(new THREE.BoxGeometry(0.035, 2.18, 1.25), darkGlass);
+      doorInset.position.set(frontX + 0.4, 1.65, z);
+      school.add(doorInset);
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.18, 2.2), foundation);
+      step.position.set(frontX + 0.6, 0.26, z);
+      school.add(step);
+    } else {
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.2, 2.05), trimRed);
+      frame.position.set(frontX + 0.1, 4.35, z);
+      school.add(frame);
+      const window = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.78, 1.62), darkGlass);
+      window.position.set(frontX + 0.23, 4.35, z);
+      school.add(window);
+      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.27, 1.8, 0.09), cream);
+      mullion.position.set(frontX + 0.36, 4.35, z);
+      school.add(mullion);
+    }
+  });
+
+  // School name plaque above the entrance, facing the plaza street.
+  const plaque = new THREE.Group();
+  plaque.position.set(frontX + 0.2, 6.55, 0);
+  plaque.rotation.y = Math.PI / 2;
+  const plaqueBack = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.88, 0.14), schoolRed);
+  plaque.add(plaqueBack);
+  const canvas = document.createElement('canvas');
+  canvas.width = 900;
+  canvas.height = 180;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#f4efe4';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = '#8f302b';
+  ctx.lineWidth = 12;
+  ctx.strokeRect(6, 6, 888, 168);
+  ctx.fillStyle = '#8f302b';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 54px Segoe UI, sans-serif';
+  ctx.fillText('INSTITUCIÓN EDUCATIVA', 450, 112, 840);
+  const plaqueTexture = new THREE.CanvasTexture(canvas);
+  plaqueTexture.colorSpace = THREE.SRGBColorSpace;
+  const plaqueFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(6.15, 0.72),
+    new THREE.MeshStandardMaterial({ map: plaqueTexture, roughness: 0.78 })
+  );
+  plaqueFace.position.z = 0.09;
+  plaque.add(plaqueFace);
+  school.add(plaque);
+
+  return school;
+}
+
+function addSchoolRoadSign(parent, z, name = 'SchoolZoneSign') {
+  const sign = new THREE.Group();
+  sign.name = name;
+  // On the street-facing sidewalk at the leading corner of the school frontage.
+  sign.position.set(10.45, 0, z);
+  sign.rotation.y = Math.PI / 2;
+  const postMat = new THREE.MeshStandardMaterial({ color: 0x81502b, roughness: 0.86 });
+  const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.85, 0.18), postMat);
+  post.position.y = 0.92;
+  sign.add(post);
+  const boardTextureCanvas = document.createElement('canvas');
+  boardTextureCanvas.width = 900;
+  boardTextureCanvas.height = 1000;
+  const ctx = boardTextureCanvas.getContext('2d');
+  ctx.fillStyle = '#101010';
+  ctx.beginPath();
+  ctx.moveTo(450, 12); ctx.lineTo(872, 210); ctx.lineTo(872, 966);
+  ctx.lineTo(28, 966); ctx.lineTo(28, 210); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffdf00';
+  ctx.beginPath();
+  ctx.moveTo(450, 35); ctx.lineTo(850, 225); ctx.lineTo(850, 942);
+  ctx.lineTo(50, 942); ctx.lineTo(50, 225); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = '#101010';
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  ctx.moveTo(450, 60); ctx.lineTo(824, 238); ctx.lineTo(824, 916);
+  ctx.lineTo(76, 916); ctx.lineTo(76, 238); ctx.closePath(); ctx.stroke();
+
+  // Crossing stripes and two clear child pictograms, inspired by the user's sign.
+  ctx.fillStyle = '#fffdf2';
+  for (let i = 0; i < 6; i++) ctx.fillRect(118 + i * 116, 558, 72, 22);
+  const drawChild = (x, shirt, skirt = false) => {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#171717'; ctx.lineWidth = 18;
+    ctx.fillStyle = '#9a552e'; ctx.beginPath(); ctx.arc(x, 300, 72, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f2b98d'; ctx.beginPath(); ctx.arc(x, 321, 55, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#171717'; ctx.beginPath(); ctx.arc(x - 20, 317, 7, 0, Math.PI * 2); ctx.arc(x + 20, 317, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x, 340, 16, 0.1, Math.PI - 0.1); ctx.stroke();
+    ctx.fillStyle = shirt; ctx.beginPath(); ctx.roundRect(x - 55, 386, 110, 115, 22); ctx.fill(); ctx.stroke();
+    // Backpack straps
+    ctx.strokeStyle = '#254d9f'; ctx.lineWidth = 20; ctx.beginPath(); ctx.moveTo(x - 48, 402); ctx.lineTo(x - 35, 485); ctx.stroke();
+    if (skirt) {
+      ctx.fillStyle = '#174c9d'; ctx.beginPath(); ctx.moveTo(x - 48, 500); ctx.lineTo(x + 48, 500); ctx.lineTo(x + 70, 557); ctx.lineTo(x - 70, 557); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else {
+      ctx.fillStyle = '#174c9d'; ctx.fillRect(x - 48, 500, 42, 57); ctx.fillRect(x + 6, 500, 42, 57);
+    }
+    ctx.strokeStyle = '#171717'; ctx.lineWidth = 21; ctx.beginPath();
+    ctx.moveTo(x - 23, 554); ctx.lineTo(x - 37, 594); ctx.lineTo(x - 60, 594);
+    ctx.moveTo(x + 24, 554); ctx.lineTo(x + 38, 594); ctx.lineTo(x + 61, 594); ctx.stroke();
+    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(x - 67, 597, 30, 13, 0, 0, Math.PI * 2); ctx.ellipse(x + 68, 597, 30, 13, 0, 0, Math.PI * 2); ctx.fill();
+  };
+  drawChild(330, '#f7f3e8');
+  drawChild(570, '#f7f3e8', true);
+  ctx.fillStyle = '#101010';
+  ctx.textAlign = 'center';
+  ctx.font = '900 100px Segoe UI, Arial, sans-serif';
+  ctx.fillText('ZONA', 450, 704);
+  ctx.font = '900 92px Segoe UI, Arial, sans-serif';
+  ctx.fillText('ESCOLAR', 450, 817);
+  const texture = new THREE.CanvasTexture(boardTextureCanvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  const board = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.05, 3.38),
+    new THREE.MeshStandardMaterial({ map: texture, roughness: 0.68, emissive: 0x252000 })
+  );
+  board.position.set(0, 3.52, 0);
+  sign.add(board);
+  const backplate = new THREE.Mesh(new THREE.BoxGeometry(3.1, 3.43, 0.1), postMat);
+  backplate.position.set(0, 3.52, -0.055);
+  sign.add(backplate);
+  parent.add(sign);
+  return sign;
+}
+
+function addConstructionSite(parent, houseHeight, centerZ = 0) {
+  const site = new THREE.Group();
+  site.name = 'PlazaSchoolConstructionSite';
+  site.position.z = centerZ;
+  parent.add(site);
+
+  const steel = new THREE.MeshStandardMaterial({ color: 0x59636b, roughness: 0.58, metalness: 0.55 });
+  const brick = new THREE.MeshStandardMaterial({ color: 0xa9513c, roughness: 0.94 });
+  const mortar = new THREE.MeshStandardMaterial({ color: 0xd8cbb8, roughness: 1 });
+  const wood = new THREE.MeshStandardMaterial({ color: 0x916439, roughness: 0.9 });
+
+  // Exposed brick and rebar on one section of the blue house show active work.
+  const unfinished = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.35, 5.1), brick);
+  unfinished.position.set(8.62, Math.min(houseHeight - 1.4, 5.25), -4.75);
+  unfinished.castShadow = true;
+  unfinished.receiveShadow = true;
+  site.add(unfinished);
+  for (let row = 0; row < 5; row++) {
+    const y = unfinished.position.y - 0.96 + row * 0.46;
+    const seam = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.035, 5.12), mortar);
+    seam.position.set(8.71, y, -4.75);
+    site.add(seam);
+    for (let col = 0; col < 5; col++) {
+      const joint = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, 0.035), mortar);
+      joint.position.set(8.72, y + 0.21, -6.7 + col * 1.02 + (row % 2) * 0.48);
+      if (joint.position.z < -2.05) site.add(joint);
+    }
+  }
+  const rebarMat = new THREE.MeshStandardMaterial({ color: 0x575b5e, roughness: 0.45, metalness: 0.75 });
+  for (let z = -6.65; z <= -2.7; z += 0.8) {
+    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.85, 7), rebarMat);
+    rod.position.set(8.63, unfinished.position.y + 1.6, z);
+    site.add(rod);
+  }
+
+  // A scaffold hugs the facade and stays on the existing sidewalk.
+  const scaffoldXs = [8.96, 10.02];
+  const scaffoldZs = [-7.3, -3.65, 0, 3.65, 7.3];
+  for (const x of scaffoldXs) {
+    for (const z of scaffoldZs) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, houseHeight + 0.35, 8), steel);
+      post.position.set(x, (houseHeight + 0.35) / 2, z);
+      post.castShadow = true;
+      site.add(post);
+    }
+    for (const y of [1.5, 3.55, 5.65, 7.65]) {
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 14.6, 8), steel);
+      rail.rotation.x = Math.PI / 2;
+      rail.position.set(x, y, 0);
+      site.add(rail);
+    }
+  }
+  for (let i = 0; i < scaffoldZs.length - 1; i++) {
+    const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 4.15, 7), steel);
+    brace.position.set(9.48, 1.95, scaffoldZs[i] + 1.8);
+    brace.rotation.set(Math.PI / 2, 0, 0.62);
+    site.add(brace);
+  }
+  const platform = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.13, 7.0), wood);
+  platform.position.set(9.48, 3.58, 0);
+  platform.castShadow = true;
+  site.add(platform);
+  const guardRail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.9, 7.0), steel);
+  guardRail.position.set(10.02, 4.08, 0);
+  site.add(guardRail);
+
+  // Stack of masonry blocks and spare boards near the wall.
+  for (let row = 0; row < 3; row++) {
+    for (let col = 0; col < 4 - (row === 2 ? 1 : 0); col++) {
+      const block = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.2, 0.2), brick);
+      block.position.set(9.0 + row * 0.05, 0.32 + row * 0.21, 4.25 + col * 0.23);
+      block.castShadow = true;
+      site.add(block);
+    }
+  }
+  const boards = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.2, 1.8), wood);
+  boards.position.set(9.75, 0.32, -4.8);
+  site.add(boards);
+
+  const workers = [
+    makeConstructionWorker(9.48, -2.55, 0),
+    makeConstructionWorker(9.55, 2.35, 1),
+  ];
+  for (const worker of workers) {
+    worker.group.rotation.y = -Math.PI / 2;
+    worker.group.position.y = 0.22;
+    site.add(worker.group);
+  }
+
+  // Two sturdy A-frame work-zone boards face toward the plaza street.
+  const makeSignTexture = (title, line1, line2) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 640;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffd42a';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = '#171717';
+    ctx.lineWidth = 24;
+    ctx.strokeRect(12, 12, 1000, 616);
+    ctx.fillStyle = '#141414';
+    ctx.textAlign = 'center';
+    ctx.font = '900 82px Segoe UI, sans-serif';
+    ctx.fillText(title, 512, 120, 940);
+    ctx.font = '800 54px Segoe UI, sans-serif';
+    ctx.fillText(line1, 512, 200, 940);
+    ctx.fillText(line2, 512, 266, 940);
+    ctx.beginPath();
+    ctx.moveTo(512, 338);
+    ctx.lineTo(614, 535);
+    ctx.lineTo(410, 535);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffd42a';
+    ctx.font = '900 112px Segoe UI, sans-serif';
+    ctx.fillText('!', 512, 516);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  };
+  const signSpecs = [
+    { z: -11.2, title: 'INICIO DE OBRA', line1: 'TRABAJOS EN', line2: 'CONSTRUCCIÓN' },
+    { z: 11.2, title: 'PRECAUCIÓN', line1: 'ENTRADA Y SALIDA', line2: 'DE EQUIPO' },
+  ];
+  for (const spec of signSpecs) {
+    const sign = new THREE.Group();
+    sign.position.set(10.0, 1.8, spec.z);
+    sign.rotation.y = Math.PI / 2;
+    const face = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.0, 1.875),
+      new THREE.MeshStandardMaterial({ map: makeSignTexture(spec.title, spec.line1, spec.line2), roughness: 0.78 })
+    );
+    face.castShadow = true;
+    sign.add(face);
+    // Slim A-frame legs support the panel without covering its message.
+    for (const side of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.7, 8), steel);
+      post.position.set(side * 1.22, -0.9, 0);
+      post.rotation.z = side * 0.12;
+      post.castShadow = true;
+      sign.add(post);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.1, 0.16), steel);
+      foot.position.set(side * 1.22, -1.68, 0);
+      sign.add(foot);
+    }
+    const crossbar = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 2.5, 8), steel);
+    crossbar.rotation.z = Math.PI / 2;
+    crossbar.position.set(0, -0.9, 0);
+    sign.add(crossbar);
+    site.add(sign);
+  }
+
+  const dark = new THREE.MeshStandardMaterial({ color: 0x343b43, roughness: 0.76 });
+  const orange = new THREE.MeshStandardMaterial({ color: 0xff941a, roughness: 0.65 });
+  const white = new THREE.MeshStandardMaterial({ color: 0xf5f7f8, roughness: 0.72 });
+  for (const z of [-7.7, -5.9, 5.9, 7.7]) {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.29, 0.1, 8), dark);
+    base.position.set(10.45, 0.26, z);
+    site.add(base);
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.2, 0.58, 8), orange);
+    cone.position.set(10.45, 0.59, z);
+    cone.castShadow = true;
+    site.add(cone);
+    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.11, 8), white);
+    stripe.position.set(10.45, 0.61, z);
+    site.add(stripe);
+  }
+
+  return (dt) => {
+    for (const worker of workers) {
+      worker.phase += dt * worker.speed;
+      worker.rightArm.rotation.x = worker.rightBase + Math.sin(worker.phase) * 0.48;
+      worker.rightElbow.rotation.x = -0.55 + Math.max(0, Math.sin(worker.phase)) * 0.35;
+      worker.leftArm.rotation.x = worker.leftBase + Math.sin(worker.phase + 1.4) * 0.12;
+      worker.group.position.y = 0.22 + Math.abs(Math.sin(worker.phase * 2)) * 0.035;
+    }
+  };
+}
+
+function makeConstructionWorker(x, z, workerIndex) {
+  const group = new THREE.Group();
+  group.position.set(x, 0, z);
+  group.scale.setScalar(0.82);
+  const vest = new THREE.MeshStandardMaterial({ color: 0xff8d1a, roughness: 0.8 });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xb9805f, roughness: 0.83 });
+  const trousers = new THREE.MeshStandardMaterial({ color: 0x263747, roughness: 0.9 });
+  const helmetMat = new THREE.MeshStandardMaterial({ color: workerIndex ? 0xffdf32 : 0xffca28, roughness: 0.42 });
+  const reflective = new THREE.MeshStandardMaterial({ color: 0xf5fafb, emissive: 0x65777d, emissiveIntensity: 0.18 });
+  const bootMat = new THREE.MeshStandardMaterial({ color: 0x24272b, roughness: 0.9 });
+
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.27), vest);
+  torso.position.y = 1.15;
+  torso.castShadow = true;
+  group.add(torso);
+  for (const side of [-1, 1]) {
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.58, 0.285), reflective);
+    stripe.position.set(side * 0.11, 1.15, 0);
+    group.add(stripe);
+    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.58, 0.18), trousers);
+    leg.position.set(side * 0.12, 0.55, 0);
+    leg.castShadow = true;
+    group.add(leg);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.13, 0.27), bootMat);
+    boot.position.set(side * 0.12, 0.13, 0.06);
+    group.add(boot);
+  }
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), skin);
+  head.position.y = 1.68;
+  head.castShadow = true;
+  group.add(head);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 7, 0, Math.PI * 2, 0, Math.PI / 2), helmetMat);
+  helmet.position.y = 1.77;
+  helmet.scale.y = 0.68;
+  group.add(helmet);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.045, 12), helmetMat);
+  brim.position.y = 1.74;
+  group.add(brim);
+
+  const makeArm = (side) => {
+    const shoulder = new THREE.Group();
+    shoulder.position.set(side * 0.28, 1.39, 0);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.4, 8), vest);
+    upper.position.y = -0.2;
+    shoulder.add(upper);
+    const elbow = new THREE.Group();
+    elbow.position.y = -0.4;
+    shoulder.add(elbow);
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.05, 0.32, 8), vest);
+    lower.position.y = -0.16;
+    elbow.add(lower);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), skin);
+    hand.position.y = -0.34;
+    elbow.add(hand);
+    group.add(shoulder);
+    return { shoulder, elbow };
+  };
+  const left = makeArm(-1);
+  const right = makeArm(1);
+  if (workerIndex === 0) {
+    const tool = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.035), new THREE.MeshStandardMaterial({ color: 0x9aa3a8, metalness: 0.55, roughness: 0.45 }));
+    tool.position.set(0, -0.4, 0.06);
+    right.elbow.add(tool);
+  } else {
+    const carriedBrick = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.18, 0.2), new THREE.MeshStandardMaterial({ color: 0xa9513c, roughness: 0.94 }));
+    carriedBrick.position.set(0, -0.4, 0.06);
+    left.elbow.add(carriedBrick);
+  }
+  return {
+    group,
+    rightArm: right.shoulder,
+    rightElbow: right.elbow,
+    leftArm: left.shoulder,
+    phase: workerIndex * 1.7,
+    speed: workerIndex ? 3.2 : 4.1,
+    rightBase: workerIndex ? -0.42 : -0.74,
+    leftBase: workerIndex ? -0.54 : -0.24,
+  };
 }
 
 function makeWallMat(color, textures) {
