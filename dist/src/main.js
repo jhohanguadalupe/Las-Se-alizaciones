@@ -295,9 +295,10 @@ async function init() {
     ].includes(targetName);
     const isPedestrianRoadSign = targetName === 'TrafficSign_pedestrian_NE';
     const isSchoolCrossingSign = targetName === 'Guide_SchoolCrossingIE';
+    const isSchoolPareSign = targetName === 'Guide_SchoolPareIE';
     activeMode = 'aerial';
     orbit.enabled = true;
-    camera.fov = isGroundMarking ? 48 : (isPedestrianRoadSign || isSchoolCrossingSign) ? 52 : 43;
+    camera.fov = isGroundMarking ? 48 : (isPedestrianRoadSign || isSchoolCrossingSign || isSchoolPareSign) ? 52 : 43;
     camera.updateProjectionMatrix();
     orbit.target.copy(target);
     if (isGroundMarking) {
@@ -307,6 +308,8 @@ async function init() {
       // raised three-quarter view with enough distance to include the curb.
       camera.position.copy(target).addScaledVector(faceDirection, 19).add(new THREE.Vector3(5, 8, 0));
     } else if (isSchoolCrossingSign) {
+      camera.position.copy(target).addScaledVector(faceDirection, 14).add(new THREE.Vector3(4, 7, 0));
+    } else if (isSchoolPareSign) {
       camera.position.copy(target).addScaledVector(faceDirection, 14).add(new THREE.Vector3(4, 7, 0));
     } else {
       camera.position.copy(target).addScaledVector(faceDirection, 7.5).add(new THREE.Vector3(0, 1.25, 0));
@@ -442,6 +445,11 @@ async function init() {
   }
 
   const guideExtraCards = [
+    {
+      title: 'Señal de PARE',
+      description: 'Ordena detenerse por completo antes de continuar, cediendo el paso a peatones y al tránsito de la intersección.',
+      image: 'schoolPare', target: 'Guide_SchoolPareIE',
+    },
     {
       title: 'Cruce escolar · peatones',
       description: 'Advierte a los conductores que estudiantes y adultos pueden cruzar cerca de la institución educativa.',

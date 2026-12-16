@@ -286,6 +286,7 @@ export function buildHeroBuildings(scene, textures) {
   addSchoolRoadSign(schoolSiteGroup, 14.5, 'SchoolZoneSignOppositeCorner');
   const schoolCrossingSign = addSchoolCrossingSign(schoolSiteGroup, 13.5, 0);
   root.userData.guideImages.schoolCrossing = schoolCrossingSign.userData.guideImage;
+  root.userData.guideImages.schoolPare = schoolCrossingSign.userData.pareImage;
   const schoolSignFace = schoolFrontSign.getObjectByName('SchoolZoneSignFace');
   root.userData.guideImages.schoolZone = schoolSignFace.material.map.image.toDataURL('image/png');
 
@@ -369,16 +370,17 @@ function buildSchoolBuilding(parent, centerZ, roofMat, darkGlass) {
   const depth = originalDepth + backExtension;
   const bodyCenterX = -backExtension / 2;
   const height = 7.4;
+  const frontX = bodyCenterX + depth / 2 + 0.08;
   const body = new THREE.Mesh(new THREE.BoxGeometry(depth, height, length), cream);
   body.position.set(bodyCenterX, height / 2, 0);
   body.castShadow = true;
   body.receiveShadow = true;
   school.add(body);
+  addSchoolEntranceGate(school, bodyCenterX, length / 2, depth);
   // Extend only the rear side; keep the entrance facade at its existing frontage.
   addGabledRoof(school, bodyCenterX, height, 0, depth + 1, length + 1.1, 2.0, roofMat, false);
 
   // Long cream facade with the red structural rhythm shown in the reference.
-  const frontX = bodyCenterX + depth / 2 + 0.08;
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.58, length), foundation);
   plinth.position.set(frontX, 0.32, 0);
   school.add(plinth);
@@ -394,31 +396,16 @@ function buildSchoolBuilding(parent, centerZ, roofMat, darkGlass) {
 
   const bayCenters = [];
   for (let z = -14; z <= 14; z += 3.5) bayCenters.push(z);
-  bayCenters.forEach((z, index) => {
-    if (index === Math.floor(bayCenters.length / 2)) {
-      const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(0.22, 3.05, 2.0), trimRed);
-      doorFrame.position.set(frontX + 0.13, 1.7, z);
-      school.add(doorFrame);
-      const door = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.75, 1.62), schoolRed);
-      door.position.set(frontX + 0.26, 1.65, z);
-      school.add(door);
-      const doorInset = new THREE.Mesh(new THREE.BoxGeometry(0.035, 2.18, 1.25), darkGlass);
-      doorInset.position.set(frontX + 0.4, 1.65, z);
-      school.add(doorInset);
-      const step = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.18, 2.2), foundation);
-      step.position.set(frontX + 0.6, 0.26, z);
-      school.add(step);
-    } else {
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.2, 2.05), trimRed);
-      frame.position.set(frontX + 0.1, 4.35, z);
-      school.add(frame);
-      const window = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.78, 1.62), darkGlass);
-      window.position.set(frontX + 0.23, 4.35, z);
-      school.add(window);
-      const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.27, 1.8, 0.09), cream);
-      mullion.position.set(frontX + 0.36, 4.35, z);
-      school.add(mullion);
-    }
+  bayCenters.forEach((z) => {
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.2, 2.05), trimRed);
+    frame.position.set(frontX + 0.1, 2.65, z);
+    school.add(frame);
+    const window = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.78, 1.62), darkGlass);
+    window.position.set(frontX + 0.23, 2.65, z);
+    school.add(window);
+    const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.27, 1.8, 0.09), cream);
+    mullion.position.set(frontX + 0.36, 2.65, z);
+    school.add(mullion);
   });
 
   // School name plaque above the entrance, facing the plaza street.
@@ -529,6 +516,92 @@ function addSchoolRoadSign(parent, z, name = 'SchoolZoneSign') {
   return sign;
 }
 
+function addSchoolEntranceGate(parent, sideWallCenterX, sideWallZ, sideWallLength) {
+  const gate = new THREE.Group();
+  gate.name = 'SchoolMainEntranceGate';
+  // Face outward from whichever short end wall holds the entrance.
+  const side = Math.sign(sideWallZ) || 1;
+  gate.position.set(sideWallCenterX, 0, sideWallZ + side * 0.16);
+  gate.rotation.y = side * Math.PI / 2;
+
+  const trim = new THREE.MeshStandardMaterial({ color: 0x8f302b, roughness: 0.78 });
+  const metal = new THREE.MeshStandardMaterial({ color: 0x32383d, roughness: 0.55, metalness: 0.48 });
+  const recess = new THREE.MeshStandardMaterial({ color: 0x111519, roughness: 0.94 });
+  const concrete = new THREE.MeshStandardMaterial({ color: 0x888b88, roughness: 0.9 });
+  const openingWidth = Math.min(5.8, sideWallLength * 0.22);
+  const openingHeight = 3.35;
+
+  // Dark inset and red masonry frame make the gate read as a real opening in
+  // the previously blank wall, rather than a gate panel pasted onto it.
+  const inset = new THREE.Mesh(new THREE.BoxGeometry(0.08, openingHeight, openingWidth), recess);
+  inset.position.set(0.1, openingHeight / 2 + 0.12, 0);
+  gate.add(inset);
+  const jambs = [-1, 1].map((side) => {
+    const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.22, openingHeight + 0.4, 0.24), trim);
+    jamb.position.set(-0.055, (openingHeight + 0.4) / 2 + 0.12, side * (openingWidth / 2 + 0.12));
+    jamb.castShadow = true;
+    gate.add(jamb);
+    return jamb;
+  });
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.26, openingWidth + 0.48), trim);
+  lintel.position.set(-0.055, openingHeight + 0.37, 0);
+  lintel.castShadow = true;
+  gate.add(lintel);
+
+  const plaqueCanvas = document.createElement('canvas');
+  plaqueCanvas.width = 900;
+  plaqueCanvas.height = 180;
+  const plaqueCtx = plaqueCanvas.getContext('2d');
+  plaqueCtx.fillStyle = '#f4efe4';
+  plaqueCtx.fillRect(0, 0, plaqueCanvas.width, plaqueCanvas.height);
+  plaqueCtx.strokeStyle = '#8f302b';
+  plaqueCtx.lineWidth = 12;
+  plaqueCtx.strokeRect(6, 6, 888, 168);
+  plaqueCtx.fillStyle = '#6f2925';
+  plaqueCtx.font = 'bold 55px Segoe UI, Arial, sans-serif';
+  plaqueCtx.textAlign = 'center';
+  plaqueCtx.textBaseline = 'middle';
+  plaqueCtx.fillText('INSTITUCIÓN EDUCATIVA', 450, 92, 820);
+  const plaqueTexture = new THREE.CanvasTexture(plaqueCanvas);
+  plaqueTexture.colorSpace = THREE.SRGBColorSpace;
+  const plaqueBack = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.0, openingWidth + 0.45), trim);
+  plaqueBack.position.set(-0.055, 4.62, 0);
+  gate.add(plaqueBack);
+  const plaqueFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(openingWidth + 0.25, 0.82),
+    new THREE.MeshStandardMaterial({ map: plaqueTexture, roughness: 0.78, side: THREE.DoubleSide })
+  );
+  plaqueFace.rotation.y = -Math.PI / 2;
+  plaqueFace.position.set(-0.16, 4.62, 0);
+  gate.add(plaqueFace);
+
+  for (const side of [-1, 1]) {
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.11, openingHeight - 0.22, openingWidth / 2 - 0.12), metal);
+    leaf.position.set(-0.105, openingHeight / 2 + 0.12, side * (openingWidth / 4));
+    leaf.castShadow = true;
+    gate.add(leaf);
+    for (let i = 0; i <= 6; i++) {
+      const z = side * (0.12 + i * ((openingWidth / 2 - 0.24) / 6));
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.075, openingHeight - 0.34, 0.055), metal);
+      bar.position.set(-0.19, openingHeight / 2 + 0.12, z);
+      bar.castShadow = true;
+      gate.add(bar);
+    }
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, openingWidth / 2 - 0.2), metal);
+    rail.position.set(-0.19, openingHeight / 2 + 0.12, side * (openingWidth / 4));
+    gate.add(rail);
+  }
+  const handle = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.4, 0.07), trim);
+  handle.position.set(-0.22, 1.45, 0);
+  gate.add(handle);
+
+  const landing = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.16, openingWidth + 0.85), concrete);
+  landing.position.set(-0.78, 0.08, 0);
+  landing.receiveShadow = true;
+  gate.add(landing);
+  parent.add(gate);
+}
+
 function addSchoolCrossingSign(parent, x, z) {
   const sign = new THREE.Group();
   sign.name = 'Guide_SchoolCrossingIE';
@@ -536,8 +609,8 @@ function addSchoolCrossingSign(parent, x, z) {
   sign.position.set(x, 0, z);
   const poleMat = new THREE.MeshStandardMaterial({ color: 0x17191b, roughness: 0.72, metalness: 0.18 });
   const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf3f3ef, roughness: 0.78 });
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 3.45, 10), poleMat);
-  pole.position.set(0, 1.72, -0.12);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 6.0, 10), poleMat);
+  pole.position.set(0, 2.98, -0.12);
   pole.castShadow = true;
   sign.add(pole);
   for (const y of [0.48, 1.14]) {
@@ -597,6 +670,52 @@ function addSchoolCrossingSign(parent, x, z) {
   face.position.set(0, 3.55, 0.0);
   face.castShadow = true;
   sign.add(face);
+
+  const pareCanvas = document.createElement('canvas');
+  pareCanvas.width = 512;
+  pareCanvas.height = 512;
+  const pareCtx = pareCanvas.getContext('2d');
+  const drawOctagon = (ctx, inset) => {
+    const cut = 122;
+    const min = inset;
+    const max = 512 - inset;
+    ctx.beginPath();
+    ctx.moveTo(min + cut, min); ctx.lineTo(max - cut, min); ctx.lineTo(max, min + cut);
+    ctx.lineTo(max, max - cut); ctx.lineTo(max - cut, max); ctx.lineTo(min + cut, max);
+    ctx.lineTo(min, max - cut); ctx.lineTo(min, min + cut); ctx.closePath();
+  };
+  pareCtx.fillStyle = '#fff'; drawOctagon(pareCtx, 8); pareCtx.fill();
+  pareCtx.fillStyle = '#d8272f'; drawOctagon(pareCtx, 28); pareCtx.fill();
+  pareCtx.strokeStyle = '#fff'; pareCtx.lineWidth = 12; drawOctagon(pareCtx, 42); pareCtx.stroke();
+  pareCtx.fillStyle = '#fff';
+  pareCtx.font = '900 112px Segoe UI, Arial, sans-serif';
+  pareCtx.textAlign = 'center'; pareCtx.textBaseline = 'middle';
+  pareCtx.fillText('PARE', 256, 260);
+  const pareTexture = new THREE.CanvasTexture(pareCanvas);
+  pareTexture.colorSpace = THREE.SRGBColorSpace;
+  sign.userData.pareImage = pareCanvas.toDataURL('image/png');
+  const octagonShape = new THREE.Shape();
+  const s = 0.76;
+  const cut = 0.34;
+  octagonShape.moveTo(-s + cut, -s); octagonShape.lineTo(s - cut, -s);
+  octagonShape.lineTo(s, -s + cut); octagonShape.lineTo(s, s - cut);
+  octagonShape.lineTo(s - cut, s); octagonShape.lineTo(-s + cut, s);
+  octagonShape.lineTo(-s, s - cut); octagonShape.lineTo(-s, -s + cut); octagonShape.closePath();
+  const pareBacking = new THREE.Mesh(new THREE.ShapeGeometry(octagonShape), whiteMat);
+  pareBacking.position.set(0, 5.48, -0.08);
+  pareBacking.castShadow = true;
+  sign.add(pareBacking);
+  const pareFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.55, 1.55),
+    new THREE.MeshBasicMaterial({ map: pareTexture, transparent: true, side: THREE.DoubleSide, toneMapped: false })
+  );
+  pareFace.position.set(0, 5.48, -0.035);
+  pareFace.castShadow = true;
+  sign.add(pareFace);
+  const pareGuide = new THREE.Object3D();
+  pareGuide.name = 'Guide_SchoolPareIE';
+  pareGuide.position.set(x, 5.48, z);
+  parent.add(pareGuide);
   parent.add(sign);
   return sign;
 }
