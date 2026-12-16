@@ -133,10 +133,11 @@ async function init() {
   buildCityGrid(scene, osmData, getHeight, textures, satCenterImg, satMeta.satCenterBounds);
   const { lampBulbs } = buildPlaza(scene, textures);
   const heroArchitecture = buildHeroBuildings(scene, textures);
-  buildTrafficMarkingsAndSigns(scene);
+  const trafficSignage = buildTrafficMarkingsAndSigns(scene);
   const signalCtrl = createSignalController();
   const updateTrafficLights = buildTrafficLights(scene);
   const updateTraffic = buildDetailsAndTraffic(scene);
+  const guideImages = { ...trafficSignage.userData.guideImages, ...heroArchitecture.userData.guideImages };
 
   // Weather controller
   function applyWeather(mode) {
@@ -267,6 +268,60 @@ async function init() {
     helpPill.textContent = `${helpText} · Arrastra para orbitar y usa la rueda para acercar`;
   }
 
+  function focusGuideTarget(targetName) {
+    const anchor = scene.getObjectByName(targetName);
+    if (!anchor) return;
+    signGuideModal.hidden = true;
+    signGuideTrigger.focus();
+    scene.updateMatrixWorld(true);
+
+    const target = anchor.getWorldPosition(new THREE.Vector3());
+    if (targetName.startsWith('TrafficSign_')) target.y += 2.45;
+    else if (targetName.startsWith('SchoolZoneSign')) target.y += 3.5;
+    else if (targetName === 'Guide_SchoolCrossingIE') target.y += 3.55;
+    else if (targetName.startsWith('Guide_Construction')) target.y += 0.1;
+    else if (targetName === 'Guide_Crosswalk') target.y += 0.1;
+    else if (targetName === 'Guide_StopLine' || targetName === 'Guide_RigidZone') target.y += 0.2;
+
+    const orientation = anchor.getWorldQuaternion(new THREE.Quaternion());
+    const faceDirection = new THREE.Vector3(0, 0, 1).applyQuaternion(orientation);
+    faceDirection.y = 0;
+    if (faceDirection.lengthSq() < 0.05) faceDirection.set(0, 0, 1);
+    faceDirection.normalize();
+
+    const isGroundMarking = [
+      'Guide_Crosswalk', 'Guide_StopLine', 'Guide_RigidZone',
+      'Guide_DirectionalArrow', 'Guide_LaneDivider',
+    ].includes(targetName);
+    const isPedestrianRoadSign = targetName === 'TrafficSign_pedestrian_NE';
+    const isSchoolCrossingSign = targetName === 'Guide_SchoolCrossingIE';
+    activeMode = 'aerial';
+    orbit.enabled = true;
+    camera.fov = isGroundMarking ? 48 : (isPedestrianRoadSign || isSchoolCrossingSign) ? 52 : 43;
+    camera.updateProjectionMatrix();
+    orbit.target.copy(target);
+    if (isGroundMarking) {
+      camera.position.copy(target).add(new THREE.Vector3(7.5, 11, 8.5));
+    } else if (isPedestrianRoadSign) {
+      // Show the pedestrian warning sign in its crossing context, from a
+      // raised three-quarter view with enough distance to include the curb.
+      camera.position.copy(target).addScaledVector(faceDirection, 19).add(new THREE.Vector3(5, 8, 0));
+    } else if (isSchoolCrossingSign) {
+      camera.position.copy(target).addScaledVector(faceDirection, 14).add(new THREE.Vector3(4, 7, 0));
+    } else {
+      camera.position.copy(target).addScaledVector(faceDirection, 7.5).add(new THREE.Vector3(0, 1.25, 0));
+    }
+    camera.lookAt(target);
+    orbit.update();
+    signFocusPoint.copy(target);
+    signFocusUntil = performance.now() + 7000;
+    signFocusIndicator.hidden = false;
+    document.querySelectorAll('#camera-modes .hud-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.mode === 'aerial');
+    });
+    helpPill.textContent = 'Vista de señalización · Arrastra para orbitar y usa la rueda para acercar';
+  }
+
   document.getElementById('btn-go-construction').addEventListener('click', () => {
     focusArchitecturePlace(
       'PlazaSchoolConstructionSite',
@@ -277,9 +332,9 @@ async function init() {
   });
   document.getElementById('btn-go-school').addEventListener('click', () => {
     focusArchitecturePlace(
-      'SchoolZoneSignOppositeCorner',
-      new THREE.Vector3(15, 3.7, -10.45),
-      new THREE.Vector3(38, 13, 8),
+      'SchoolCornerSite',
+      new THREE.Vector3(8.6, 3.7, 0),
+      new THREE.Vector3(34, 14, 19),
       'Vista de la fachada y los letreros escolares'
     );
   });
@@ -330,6 +385,160 @@ async function init() {
       btn.classList.add('active');
       applyWeather(btn.dataset.weather);
     });
+  });
+
+  const signGuideModal = document.getElementById('sign-guide-modal');
+  const signGuideTrigger = document.getElementById('btn-sign-guide');
+  const signGuideClose = document.getElementById('sign-guide-close');
+  const signFocusIndicator = document.getElementById('sign-focus-indicator');
+  const signFocusPoint = new THREE.Vector3();
+  const signFocusScreenPoint = new THREE.Vector3();
+  let signFocusUntil = 0;
+  const closeSignGuide = () => {
+    signGuideModal.hidden = true;
+    signGuideTrigger.focus();
+  };
+  const guideTargets = [
+    'TrafficSign_pedestrian_NE',
+    'TrafficSign_speed_NE',
+    'TrafficSign_noParking_NE',
+    'TrafficSign_oneWayLeft',
+    'Guide_StopLine',
+    'SchoolZoneSignOppositeCorner',
+    'Guide_ConstructionStart',
+    'Guide_VehicleSignal',
+    'Guide_Crosswalk',
+  ];
+  const addGuideViewButton = (card, targetName) => {
+    const title = card.querySelector('h3');
+    if (!title) return;
+    const heading = document.createElement('div');
+    heading.className = 'sign-guide-card-heading';
+    title.before(heading);
+    heading.append(title);
+    const view = document.createElement('button');
+    view.className = 'sign-guide-view';
+    view.type = 'button';
+    view.dataset.guideTarget = targetName;
+    view.innerHTML = '<span aria-hidden="true">↗</span> Ver';
+    heading.append(view);
+  };
+  const guideGrid = document.getElementById('sign-guide-grid');
+  const existingGuideCards = [...guideGrid.querySelectorAll('.sign-guide-card')];
+  existingGuideCards.forEach((card, index) => addGuideViewButton(card, guideTargets[index]));
+  const existingImageKeys = ['pedestrian', 'speed30', 'noParking', 'oneWayLeft', null, 'schoolZone', 'constructionStart', null, null];
+  existingGuideCards.forEach((card, index) => {
+    const imageKey = existingImageKeys[index];
+    if (!imageKey) return;
+    const art = card.querySelector('.sign-guide-art');
+    const image = document.createElement('img');
+    image.className = 'sign-guide-photo';
+    image.dataset.guideImage = imageKey;
+    art.replaceChildren(image);
+  });
+  const stopLineArt = existingGuideCards[4]?.querySelector('.sign-guide-art');
+  if (stopLineArt) {
+    stopLineArt.innerHTML = '<svg viewBox="0 0 120 100"><rect x="8" y="10" width="104" height="80" rx="8" fill="#525b65"/><path d="M18 66h84" stroke="#fff" stroke-width="9"/><path d="M23 34h18m10 0h18m10 0h18" stroke="#d1d8df" stroke-width="4" stroke-dasharray="7 6"/></svg>';
+  }
+
+  const guideExtraCards = [
+    {
+      title: 'Cruce escolar · peatones',
+      description: 'Advierte a los conductores que estudiantes y adultos pueden cruzar cerca de la institución educativa.',
+      image: 'schoolCrossing', target: 'Guide_SchoolCrossingIE',
+    },
+    {
+      title: 'Sentido único · flecha derecha',
+      description: 'Indica que los vehículos deben avanzar únicamente hacia la derecha.',
+      image: 'oneWayRight', target: 'TrafficSign_oneWayRight',
+    },
+    {
+      title: 'Precaución · entrada y salida',
+      description: 'Avisa que entran y salen equipos o vehículos de la zona de obra.',
+      image: 'constructionCaution', target: 'Guide_ConstructionCaution',
+    },
+    {
+      title: 'Semáforo peatonal',
+      description: 'Indica cuándo esperar y cuándo cruzar por el paso peatonal.',
+      icon: '<svg viewBox="0 0 120 100"><rect x="29" y="8" width="62" height="84" rx="13" fill="#202833" stroke="#111" stroke-width="5"/><circle cx="60" cy="32" r="15" fill="#d8e0e8"/><path d="M60 48v21m0-14-13 11m13-11 13 10m-13 5-11 15m11-15 12 15" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>', target: 'Guide_PedestrianSignal',
+    },
+    {
+      title: 'Flechas de dirección',
+      description: 'Las flechas pintadas indican los sentidos de circulación permitidos en cada calle.',
+      icon: '<svg viewBox="0 0 120 100"><rect x="9" y="8" width="102" height="84" rx="8" fill="#555e68"/><path d="M60 22v52m-19-18 19 19 19-19" fill="none" stroke="#fff" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg>', target: 'Guide_DirectionalArrow',
+    },
+    {
+      title: 'Línea divisoria de carril',
+      description: 'Las líneas discontinuas separan carriles y orientan el flujo de vehículos.',
+      icon: '<svg viewBox="0 0 120 100"><rect x="9" y="8" width="102" height="84" rx="8" fill="#555e68"/><path d="M60 16v18m0 12v18m0 12v18" stroke="#fff" stroke-width="7" stroke-linecap="round"/></svg>', target: 'Guide_LaneDivider',
+    },
+    {
+      title: 'Zona rígida',
+      description: 'La marca amarilla junto a la esquina señala un área que debe mantenerse libre.',
+      icon: '<svg viewBox="0 0 120 100"><rect x="9" y="8" width="102" height="84" rx="8" fill="#555e68"/><path d="M28 20v60h64" fill="none" stroke="#ffd21f" stroke-width="9" stroke-linejoin="round"/><path d="M40 69h40" stroke="#fff" stroke-width="4" stroke-dasharray="8 6"/></svg>', target: 'Guide_RigidZone',
+    },
+    {
+      title: 'Placa de nombre de calle',
+      description: 'Identifica las calles y avenidas que se encuentran en la intersección.',
+      image: 'streetPlaque', target: 'Guide_StreetPlaque',
+    },
+  ];
+  for (const item of guideExtraCards) {
+    const card = document.createElement('article');
+    card.className = 'sign-guide-card';
+    const art = document.createElement('div');
+    art.className = 'sign-guide-art';
+    art.setAttribute('aria-hidden', 'true');
+    if (item.image) {
+      const img = document.createElement('img');
+      img.className = 'sign-guide-photo';
+      img.dataset.guideImage = item.image;
+      art.append(img);
+    } else {
+      art.innerHTML = item.icon;
+    }
+    const copy = document.createElement('div');
+    const heading = document.createElement('div');
+    heading.className = 'sign-guide-card-heading';
+    const title = document.createElement('h3');
+    title.textContent = item.title;
+    const view = document.createElement('button');
+    view.className = 'sign-guide-view';
+    view.type = 'button';
+    view.dataset.guideTarget = item.target;
+    view.innerHTML = '<span aria-hidden="true">↗</span> Ver';
+    heading.append(title, view);
+    const description = document.createElement('p');
+    description.textContent = item.description;
+    copy.append(heading, description);
+    card.append(art, copy);
+    guideGrid.append(card);
+  }
+
+  const guideImageEls = document.querySelectorAll('[data-guide-image]');
+  guideImageEls.forEach((img) => {
+    const source = guideImages[img.dataset.guideImage];
+    if (source) {
+      img.src = source;
+      img.alt = 'Imagen exacta de la señal del mapa';
+    }
+  });
+
+  signGuideTrigger.addEventListener('click', () => {
+    signGuideModal.hidden = false;
+    signGuideClose.focus();
+  });
+  signGuideClose.addEventListener('click', closeSignGuide);
+  signGuideModal.addEventListener('click', (event) => {
+    if (event.target === signGuideModal) closeSignGuide();
+  });
+  signGuideModal.addEventListener('click', (event) => {
+    const view = event.target.closest('[data-guide-target]');
+    if (!view) return;
+    focusGuideTarget(view.dataset.guideTarget);
+  });
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !signGuideModal.hidden) closeSignGuide();
   });
 
   document.getElementById('compass-card').addEventListener('click', () => {
@@ -605,6 +814,20 @@ async function init() {
     compassNeedle.style.transform = `rotate(${-heading}deg)`;
 
     minimap.render(camera.position, camDir);
+    if (performance.now() < signFocusUntil) {
+      signFocusScreenPoint.copy(signFocusPoint).project(camera);
+      const inFrame = signFocusScreenPoint.z >= -1 && signFocusScreenPoint.z <= 1
+        && Math.abs(signFocusScreenPoint.x) <= 1 && Math.abs(signFocusScreenPoint.y) <= 1;
+      if (inFrame) {
+        signFocusIndicator.style.left = `${(signFocusScreenPoint.x * 0.5 + 0.5) * window.innerWidth}px`;
+        signFocusIndicator.style.top = `${(-signFocusScreenPoint.y * 0.5 + 0.5) * window.innerHeight - 3}px`;
+        signFocusIndicator.hidden = false;
+      } else {
+        signFocusIndicator.hidden = true;
+      }
+    } else {
+      signFocusIndicator.hidden = true;
+    }
     renderer.render(scene, camera);
   }
 

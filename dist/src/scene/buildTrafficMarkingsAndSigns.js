@@ -39,6 +39,7 @@ export function buildTrafficMarkingsAndSigns(scene) {
     noParking: makeNoParkingTexture(),
     pare: makePareTexture(),
   };
+  let streetPlaqueGuideTexture = null;
 
   const arrowTex = makePavementArrowTexture();
   const arrowMat = new THREE.MeshStandardMaterial({
@@ -53,6 +54,7 @@ export function buildTrafficMarkingsAndSigns(scene) {
   // 1. Zebra Crosswalks + Stop Bars + Vertical Signs at all 4 intersections
   for (const inter of INTERSECTIONS) {
     const ig = new THREE.Group();
+    ig.name = `TrafficIntersection_${inter.id}`;
     ig.position.set(inter.x, 0, inter.z);
     ig.rotation.y = inter.rotY;
     root.add(ig);
@@ -86,36 +88,47 @@ export function buildTrafficMarkingsAndSigns(scene) {
       ig.add(cornerMark);
     }
 
+    if (inter.id === 'NE') {
+      addGuideAnchor(ig, 'Guide_Crosswalk', 0, roadY + 0.03, 7.2);
+      addGuideAnchor(ig, 'Guide_StopLine', 0, roadY + 0.04, 9.7);
+      addGuideAnchor(ig, 'Guide_RigidZone', 5.6, roadY + 0.05, 5.6);
+    }
+
     // Vertical MTC Signage at each corner
     // Pedestrian Crossing Diamond facing approaching drivers on N-S & E-W
     if (inter.nsIncoming === 'S') {
-      addTrafficSign(ig, 5.8, 10.6, Math.PI * 0, signTex.pedCrossing, 'diamond');
-      addTrafficSign(ig, -5.8, 10.6, 0, signTex.speed30, 'circle');
+      // Give the NE plaza-side storefront arcade a clear setback; keep the
+      // pedestrian warning sign out on the open sidewalk instead of against
+      // the blue building facade.
+      const pedestrianSignX = inter.id === 'NE' ? 0.5 : 5.8;
+      addTrafficSign(ig, pedestrianSignX, 10.6, Math.PI * 0, signTex.pedCrossing, 'diamond', `TrafficSign_pedestrian_${inter.id}`);
+      addTrafficSign(ig, -5.8, 10.6, 0, signTex.speed30, 'circle', `TrafficSign_speed_${inter.id}`);
     } else {
-      addTrafficSign(ig, -5.8, -10.6, Math.PI, signTex.pedCrossing, 'diamond');
-      addTrafficSign(ig, 5.8, -10.6, Math.PI, signTex.speed30, 'circle');
+      addTrafficSign(ig, -5.8, -10.6, Math.PI, signTex.pedCrossing, 'diamond', `TrafficSign_pedestrian_${inter.id}`);
+      addTrafficSign(ig, 5.8, -10.6, Math.PI, signTex.speed30, 'circle', `TrafficSign_speed_${inter.id}`);
     }
 
     if (inter.ewIncoming === 'E') {
-      addTrafficSign(ig, 10.6, -5.8, -Math.PI / 2, signTex.pedCrossing, 'diamond');
-      addTrafficSign(ig, 10.6, 5.8, -Math.PI / 2, signTex.noParking, 'rect');
+      const facadeClearX = inter.id === 'NE' ? 2.5 : 10.6;
+      addTrafficSign(ig, facadeClearX, -5.8, -Math.PI / 2, signTex.pedCrossing, 'diamond', `TrafficSign_pedestrianEW_${inter.id}`);
+      addTrafficSign(ig, facadeClearX, 5.8, -Math.PI / 2, signTex.noParking, 'rect', `TrafficSign_noParking_${inter.id}`);
     } else {
-      addTrafficSign(ig, -10.6, 5.8, Math.PI / 2, signTex.pedCrossing, 'diamond');
-      addTrafficSign(ig, -10.6, -5.8, Math.PI / 2, signTex.noParking, 'rect');
+      addTrafficSign(ig, -10.6, 5.8, Math.PI / 2, signTex.pedCrossing, 'diamond', `TrafficSign_pedestrianEW_${inter.id}`);
+      addTrafficSign(ig, -10.6, -5.8, Math.PI / 2, signTex.noParking, 'rect', `TrafficSign_noParking_${inter.id}`);
     }
 
     // "UNA VÍA" signs on Plaza corners showing one-way street direction
     if (inter.id === 'NE') {
-      addTrafficSign(ig, -5.8, 6.2, Math.PI * 0.25, signTex.oneWayLeft, 'wideRect');
-      addStreetPlaque(ig, -5.8, 6.2, 2.95, 'JR. UNIÓN · CA-109');
+      addTrafficSign(ig, -5.8, 6.2, Math.PI * 0.25, signTex.oneWayLeft, 'wideRect', 'TrafficSign_oneWayLeft');
+      streetPlaqueGuideTexture = addStreetPlaque(ig, -5.8, 6.2, 2.95, 'JR. UNIÓN · CA-109', 'Guide_StreetPlaque').material.map;
     } else if (inter.id === 'NW') {
-      addTrafficSign(ig, 5.8, 6.2, -Math.PI * 0.25, signTex.oneWayLeft, 'wideRect');
+      addTrafficSign(ig, 5.8, 6.2, -Math.PI * 0.25, signTex.oneWayLeft, 'wideRect', `TrafficSign_oneWayLeft_${inter.id}`);
       addStreetPlaque(ig, 5.8, 6.2, 2.95, 'JR. UNIÓN · DOS DE MAYO');
     } else if (inter.id === 'SW') {
-      addTrafficSign(ig, 5.8, -6.2, -Math.PI * 0.75, signTex.oneWayRight, 'wideRect');
+      addTrafficSign(ig, 5.8, -6.2, -Math.PI * 0.75, signTex.oneWayRight, 'wideRect', 'TrafficSign_oneWayRight');
       addStreetPlaque(ig, 5.8, -6.2, 2.95, 'JR. PARDO · DOS DE MAYO');
     } else if (inter.id === 'SE') {
-      addTrafficSign(ig, -5.8, -6.2, Math.PI * 0.75, signTex.oneWayRight, 'wideRect');
+      addTrafficSign(ig, -5.8, -6.2, Math.PI * 0.75, signTex.oneWayRight, 'wideRect', `TrafficSign_oneWayRight_${inter.id}`);
       addStreetPlaque(ig, -5.8, -6.2, 2.95, 'JR. PARDO · CA-109');
     }
   }
@@ -125,6 +138,8 @@ export function buildTrafficMarkingsAndSigns(scene) {
   gridGroup.position.set(-42.5, 0, 34.4);
   gridGroup.rotation.y = -GRID_ANGLE_RAD;
   root.add(gridGroup);
+  addGuideAnchor(gridGroup, 'Guide_LaneDivider', 0, roadY, -45.2);
+  addGuideAnchor(gridGroup, 'Guide_DirectionalArrow', 24, roadY + 0.02, -45.2);
 
   // Dashed lane dividers along middle of the 4 streets
   addDashedLine(gridGroup, 0, -45.2, 62, 0, roadY, paintWhiteMat); // Unión (North)
@@ -151,7 +166,24 @@ export function buildTrafficMarkingsAndSigns(scene) {
   }
 
   scene.add(root);
+  const imageData = (texture) => texture.image.toDataURL('image/png');
+  root.userData.guideImages = {
+    pedestrian: imageData(signTex.pedCrossing),
+    speed30: imageData(signTex.speed30),
+    noParking: imageData(signTex.noParking),
+    oneWayLeft: imageData(signTex.oneWayLeft),
+    oneWayRight: imageData(signTex.oneWayRight),
+    streetPlaque: streetPlaqueGuideTexture.image.toDataURL('image/png'),
+  };
   return root;
+}
+
+function addGuideAnchor(parent, name, x, y, z) {
+  const anchor = new THREE.Object3D();
+  anchor.name = name;
+  anchor.position.set(x, y, z);
+  parent.add(anchor);
+  return anchor;
 }
 
 function addZebraCrosswalk(parent, cx, cz, span, depth, verticalBars, y, mat) {
@@ -209,8 +241,9 @@ function addPavementArrow(parent, x, z, rotY, y, mat) {
   parent.add(m);
 }
 
-function addTrafficSign(parent, x, z, rotY, tex, shapeType) {
+function addTrafficSign(parent, x, z, rotY, tex, shapeType, name = '') {
   const g = new THREE.Group();
+  g.name = name;
   g.position.set(x, 0.2, z);
   g.rotation.y = rotY;
 
@@ -218,7 +251,8 @@ function addTrafficSign(parent, x, z, rotY, tex, shapeType) {
     new THREE.CylinderGeometry(0.04, 0.045, 2.7, 8),
     new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.45, metalness: 0.6 })
   );
-  pole.position.y = 1.35;
+  // Mount the pole behind the sign face so it does not split or hide the symbol.
+  pole.position.set(0, 1.35, -0.1);
   pole.castShadow = true;
   g.add(pole);
 
@@ -232,10 +266,16 @@ function addTrafficSign(parent, x, z, rotY, tex, shapeType) {
     ]);
     plate.rotation.z = Math.PI / 4;
   } else if (shapeType === 'circle') {
-    plate = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.03, 24), [
-      backMat, plateMat, backMat,
-    ]);
-    plate.rotation.x = Math.PI / 2;
+    // Keep the printed face in the XY plane so digits remain upright; a
+    // rotated cylinder cap turns the texture sideways relative to the road.
+    plate = new THREE.Group();
+    const backing = new THREE.Mesh(new THREE.CircleGeometry(0.33, 32), backMat);
+    backing.position.z = -0.025;
+    backing.castShadow = true;
+    const face = new THREE.Mesh(new THREE.CircleGeometry(0.32, 32), plateMat);
+    face.position.z = 0.012;
+    face.castShadow = true;
+    plate.add(backing, face);
   } else if (shapeType === 'wideRect') {
     plate = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.32, 0.03), [
       backMat, backMat, backMat, backMat, plateMat, backMat,
@@ -251,7 +291,7 @@ function addTrafficSign(parent, x, z, rotY, tex, shapeType) {
   parent.add(g);
 }
 
-function addStreetPlaque(parent, x, z, y, text) {
+function addStreetPlaque(parent, x, z, y, text, name = '') {
   const c = document.createElement('canvas');
   c.width = 256;
   c.height = 64;
@@ -271,8 +311,10 @@ function addStreetPlaque(parent, x, z, y, text) {
   tex.colorSpace = THREE.SRGBColorSpace;
   const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, side: THREE.DoubleSide });
   const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.24), mat);
+  plaque.name = name;
   plaque.position.set(x, y, z);
   parent.add(plaque);
+  return plaque;
 }
 
 function makeCanvasTex(drawFn, w = 256, h = 256) {
@@ -321,10 +363,11 @@ function makePedestrianDiamondTexture() {
     ctx.lineWidth = 12;
     ctx.strokeRect(10, 10, w - 20, h - 20);
 
-    // Draw upright silhouette tilted -45 deg because diamond box is rotated +45 deg
+    // Canvas rotation uses downward-positive Y; positive 45° compensates for
+    // the plate's +45° world rotation and keeps the pedestrian upright.
     ctx.save();
     ctx.translate(w / 2, h / 2);
-    ctx.rotate(-Math.PI / 4);
+    ctx.rotate(Math.PI / 4);
     ctx.fillStyle = '#111827';
     // Head
     ctx.beginPath();

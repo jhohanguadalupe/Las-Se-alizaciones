@@ -8,6 +8,7 @@ import { GRID_ANGLE_RAD } from '../geo/geoMath.js';
 export function buildHeroBuildings(scene, textures) {
   const root = new THREE.Group();
   root.name = 'HeroArchitecture';
+  root.userData.guideImages = {};
   let constructionUpdate = () => {};
 
   const stuccoMats = {
@@ -192,7 +193,6 @@ export function buildHeroBuildings(scene, textures) {
   // =========================================================================
   const neGroup = makeGridGroup(25, -26.5);
   addSidewalk(neGroup, 0, 11.2, 36, 2.4, sidewalkMat, yellowCurb);
-  const neBuildingStart = neGroup.children.length;
 
   const neBody = new THREE.Mesh(new THREE.BoxGeometry(23, 10.4, 19), stuccoMats.white);
   neBody.position.set(0, 5.2, 0);
@@ -248,16 +248,6 @@ export function buildHeroBuildings(scene, textures) {
   waterTank.castShadow = true;
   neGroup.add(waterTank);
 
-  // Replace the flat-roof white house (with its rooftop tank) identified in the screenshot.
-  for (const oldHousePart of neGroup.children.slice(neBuildingStart)) oldHousePart.visible = false;
-  const schoolSiteGroup = new THREE.Group();
-  schoolSiteGroup.name = 'SchoolCornerSite';
-  schoolSiteGroup.rotation.y = -Math.PI / 2;
-  neGroup.add(schoolSiteGroup);
-  buildSchoolBuilding(schoolSiteGroup, 0, terracottaRoof, darkGlass);
-  addSchoolRoadSign(schoolSiteGroup, -15, 'SchoolZoneSign');
-  addSchoolRoadSign(schoolSiteGroup, 15, 'SchoolZoneSignOppositeCorner');
-
   // North along CA-109 behind NE corner: red-brick 3-story building (seen in step_8_shot_1.png)
   const northBrick = new THREE.Mesh(new THREE.BoxGeometry(16, 10.5, 18), stuccoMats.brick);
   northBrick.position.set(-1.5, 5.25, -24);
@@ -276,10 +266,28 @@ export function buildHeroBuildings(scene, textures) {
     { x: -85, w: 13.5, h: 7.2, mat: stuccoMats.ochre, roof: terracottaRoof, balc: true, dado: darkWood },
   ];
   const northRowGroup = makeGridGroup(0, -25.5);
-  addSidewalk(northRowGroup, -58, 9.6, 72, 2.4, sidewalkMat, yellowCurb);
+  // Leave the marked corner lot open for the school's frontage and return sidewalk.
+  addSidewalk(northRowGroup, -48, 9.6, 60, 2.4, sidewalkMat, yellowCurb);
   for (const b of northRowSpecs) {
+    // This last house is the green marked lot; the school replaces it and the adjacent frontage.
+    if (b.x === -85) continue;
     addColonialHouse(northRowGroup, b.x, 0, b.w, 16, b.h, Math.PI * 0, b.mat, b.roof, b.dado, darkWood, darkGlass, b.balc, 'S');
   }
+  const schoolSiteGroup = new THREE.Group();
+  schoolSiteGroup.name = 'SchoolCornerSite';
+  // Pull the long footprint back so its street edge aligns with the neighboring houses.
+  schoolSiteGroup.position.set(-103, 0, -23);
+  // Match the orientation of the houses across the street at the marked corner.
+  schoolSiteGroup.rotation.y = 0;
+  addSidewalk(schoolSiteGroup, 10.8, 0, 2.4, 34, sidewalkMat, yellowCurb);
+  northRowGroup.add(schoolSiteGroup);
+  buildSchoolBuilding(schoolSiteGroup, 0, terracottaRoof, darkGlass);
+  const schoolFrontSign = addSchoolRoadSign(schoolSiteGroup, -14.5, 'SchoolZoneSign');
+  addSchoolRoadSign(schoolSiteGroup, 14.5, 'SchoolZoneSignOppositeCorner');
+  const schoolCrossingSign = addSchoolCrossingSign(schoolSiteGroup, 13.5, 0);
+  root.userData.guideImages.schoolCrossing = schoolCrossingSign.userData.guideImage;
+  const schoolSignFace = schoolFrontSign.getObjectByName('SchoolZoneSignFace');
+  root.userData.guideImages.schoolZone = schoolSignFace.material.map.image.toDataURL('image/png');
 
   // West side of Plaza (Dos de Mayo, facing East onto Plaza)
   const westRowGroup = makeGridGroup(-105.5, 32);
@@ -296,6 +304,8 @@ export function buildHeroBuildings(scene, textures) {
   }
   // Keep the separate construction house on the blue facade west of the plaza.
   constructionUpdate = addConstructionSite(westRowGroup, 8.2, 0);
+  const constructionSite = root.getObjectByName('PlazaSchoolConstructionSite');
+  Object.assign(root.userData.guideImages, constructionSite.userData.guideImages);
   // South side of Plaza (Jirón Pardo, facing North onto Plaza, including the 1-story white/blue house at south end of CA-109!)
   const southRowGroup = makeGridGroup(-43, 98);
   addSidewalk(southRowGroup, 0, -9.8, 110, 2.6, sidewalkMat, yellowCurb);
@@ -353,18 +363,22 @@ function buildSchoolBuilding(parent, centerZ, roofMat, darkGlass) {
   const trimRed = new THREE.MeshStandardMaterial({ color: 0x8f302b, roughness: 0.78 });
   const foundation = new THREE.MeshStandardMaterial({ color: 0x777d7b, roughness: 0.92 });
 
-  const length = 34;
-  const depth = 17;
+  const length = 32;
+  const originalDepth = 17;
+  const backExtension = 16;
+  const depth = originalDepth + backExtension;
+  const bodyCenterX = -backExtension / 2;
   const height = 7.4;
   const body = new THREE.Mesh(new THREE.BoxGeometry(depth, height, length), cream);
-  body.position.y = height / 2;
+  body.position.set(bodyCenterX, height / 2, 0);
   body.castShadow = true;
   body.receiveShadow = true;
   school.add(body);
-  addGabledRoof(school, 0, height, 0, depth + 1, length + 1.1, 2.0, roofMat, false);
+  // Extend only the rear side; keep the entrance facade at its existing frontage.
+  addGabledRoof(school, bodyCenterX, height, 0, depth + 1, length + 1.1, 2.0, roofMat, false);
 
   // Long cream facade with the red structural rhythm shown in the reference.
-  const frontX = depth / 2 + 0.08;
+  const frontX = bodyCenterX + depth / 2 + 0.08;
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.58, length), foundation);
   plinth.position.set(frontX, 0.32, 0);
   school.add(plinth);
@@ -505,6 +519,7 @@ function addSchoolRoadSign(parent, z, name = 'SchoolZoneSign') {
     new THREE.PlaneGeometry(3.05, 3.38),
     new THREE.MeshStandardMaterial({ map: texture, roughness: 0.68, emissive: 0x252000 })
   );
+  board.name = 'SchoolZoneSignFace';
   board.position.set(0, 3.52, 0);
   sign.add(board);
   const backplate = new THREE.Mesh(new THREE.BoxGeometry(3.1, 3.43, 0.1), postMat);
@@ -514,9 +529,82 @@ function addSchoolRoadSign(parent, z, name = 'SchoolZoneSign') {
   return sign;
 }
 
+function addSchoolCrossingSign(parent, x, z) {
+  const sign = new THREE.Group();
+  sign.name = 'Guide_SchoolCrossingIE';
+  // At the midpoint of the school's frontage, just inside the road beside the curb.
+  sign.position.set(x, 0, z);
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x17191b, roughness: 0.72, metalness: 0.18 });
+  const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf3f3ef, roughness: 0.78 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 3.45, 10), poleMat);
+  pole.position.set(0, 1.72, -0.12);
+  pole.castShadow = true;
+  sign.add(pole);
+  for (const y of [0.48, 1.14]) {
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.078, 0.36, 10), whiteMat);
+    band.position.set(0, y, -0.12);
+    band.castShadow = true;
+    sign.add(band);
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#111';
+  ctx.beginPath();
+  ctx.moveTo(256, 10); ctx.lineTo(502, 256); ctx.lineTo(256, 502); ctx.lineTo(10, 256);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#f6f5ef';
+  ctx.beginPath();
+  ctx.moveTo(256, 31); ctx.lineTo(481, 256); ctx.lineTo(256, 481); ctx.lineTo(31, 256);
+  ctx.closePath(); ctx.fill();
+  const limb = (points, width = 19) => {
+    ctx.beginPath();
+    ctx.moveTo(points[0][0], points[0][1]);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
+    ctx.strokeStyle = '#111'; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke();
+  };
+  // Child on the left, adult on the right, holding hands as in the reference sign.
+  ctx.fillStyle = '#111'; ctx.beginPath(); ctx.arc(178, 197, 25, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(315, 137, 32, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(153, 238); ctx.lineTo(195, 235); ctx.lineTo(218, 294); ctx.lineTo(195, 312); ctx.lineTo(150, 287); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(284, 185); ctx.lineTo(350, 194); ctx.lineTo(365, 285); ctx.lineTo(337, 303); ctx.lineTo(282, 273); ctx.closePath(); ctx.fill();
+  limb([[162, 250], [126, 282], [108, 310]], 17);
+  limb([[194, 250], [230, 269], [271, 246]], 17);
+  limb([[289, 211], [256, 235], [229, 260]], 20);
+  limb([[348, 211], [390, 236], [414, 222]], 20);
+  limb([[164, 293], [155, 345], [127, 381]], 18);
+  limb([[188, 299], [212, 343], [229, 374]], 18);
+  limb([[302, 283], [285, 347], [265, 393]], 23);
+  limb([[340, 289], [370, 342], [401, 379]], 23);
+  // Small shoulder bag on the adult silhouette.
+  ctx.strokeStyle = '#111'; ctx.lineWidth = 12;
+  ctx.beginPath(); ctx.moveTo(345, 201); ctx.lineTo(386, 250); ctx.stroke();
+  ctx.fillStyle = '#111'; ctx.fillRect(365, 244, 43, 46);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  sign.userData.guideImage = canvas.toDataURL('image/png');
+  const backing = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.7, 0.09), poleMat);
+  backing.position.set(0, 3.55, -0.055);
+  backing.castShadow = true;
+  sign.add(backing);
+  const face = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.62, 1.62),
+    new THREE.MeshStandardMaterial({ map: texture, roughness: 0.62, side: THREE.DoubleSide, emissive: 0x101010 })
+  );
+  face.position.set(0, 3.55, 0.0);
+  face.castShadow = true;
+  sign.add(face);
+  parent.add(sign);
+  return sign;
+}
+
 function addConstructionSite(parent, houseHeight, centerZ = 0) {
   const site = new THREE.Group();
   site.name = 'PlazaSchoolConstructionSite';
+  site.userData.guideImages = {};
   site.position.z = centerZ;
   parent.add(site);
 
@@ -640,11 +728,14 @@ function addConstructionSite(parent, houseHeight, centerZ = 0) {
   ];
   for (const spec of signSpecs) {
     const sign = new THREE.Group();
+    sign.name = spec.title === 'INICIO DE OBRA' ? 'Guide_ConstructionStart' : 'Guide_ConstructionCaution';
     sign.position.set(10.0, 1.8, spec.z);
     sign.rotation.y = Math.PI / 2;
+    const signTexture = makeSignTexture(spec.title, spec.line1, spec.line2);
+    site.userData.guideImages[spec.title === 'INICIO DE OBRA' ? 'constructionStart' : 'constructionCaution'] = signTexture.image.toDataURL('image/png');
     const face = new THREE.Mesh(
       new THREE.PlaneGeometry(3.0, 1.875),
-      new THREE.MeshStandardMaterial({ map: makeSignTexture(spec.title, spec.line1, spec.line2), roughness: 0.78 })
+      new THREE.MeshStandardMaterial({ map: signTexture, roughness: 0.78 })
     );
     face.castShadow = true;
     sign.add(face);

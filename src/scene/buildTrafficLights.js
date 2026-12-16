@@ -28,6 +28,7 @@ export function buildTrafficLights(scene) {
 
   INTERSECTIONS.forEach((inter, idx) => {
     const ig = new THREE.Group();
+    ig.name = `TrafficLights_${inter.id}`;
     ig.position.set(inter.x, 0, inter.z);
     ig.rotation.y = inter.rotY;
     root.add(ig);
@@ -56,6 +57,13 @@ export function buildTrafficLights(scene) {
       controlBoxMat,
       glowTex,
     });
+    if (inter.id === 'NE') {
+      const vehicleGuide = new THREE.Object3D();
+      vehicleGuide.name = 'Guide_VehicleSignal';
+      vehicleGuide.position.set(nsX + (nsX < 0 ? 3.6 : -3.6), 5.05, nsZ);
+      vehicleGuide.rotation.y = nsFaceRot;
+      ig.add(vehicleGuide);
+    }
     ig.add(nsRig.group);
     store.nsVeh.push(nsRig.lenses);
 
@@ -100,6 +108,7 @@ export function buildTrafficLights(scene) {
 
     // 3. Pedestrian WALK/WAIT Signals on all 4 corners facing crosswalks
     const pedNS1 = buildPedestrianHead(5.6, 2.65, -5.6, -Math.PI / 2, housingMat, glowTex);
+    if (inter.id === 'NE') pedNS1.group.name = 'Guide_PedestrianSignal';
     const pedNS2 = buildPedestrianHead(-5.6, 2.65, 5.6, Math.PI / 2, housingMat, glowTex);
     ig.add(pedNS1.group, pedNS2.group);
     store.nsPed.push(pedNS1.lenses, pedNS2.lenses);
@@ -298,6 +307,14 @@ function buildPedestrianHead(x, y, z, rotY, housingMat, glowTex) {
   const g = new THREE.Group();
   g.position.set(x, y, z);
   g.rotation.y = rotY;
+
+  // Pedestrian signal mast reaches the sidewalk and supports the housing.
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x3c454e, roughness: 0.5, metalness: 0.58 });
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.065, 2.35, 10), poleMat);
+  pole.position.y = -1.49;
+  pole.castShadow = true;
+  pole.receiveShadow = true;
+  g.add(pole);
 
   const box = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.68, 0.24), housingMat);
   box.castShadow = true;

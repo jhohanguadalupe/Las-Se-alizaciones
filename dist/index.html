@@ -17,6 +17,9 @@
   <body>
     <div id="app">
       <canvas id="scene-canvas"></canvas>
+      <div class="sign-focus-indicator" id="sign-focus-indicator" hidden aria-hidden="true">
+        <svg viewBox="0 0 52 68" focusable="false"><path d="M26 3v43M10 32l16 16 16-16" fill="none" stroke="#36f28b" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
 
       <!-- Top-Left Google Maps style Location Card -->
       <header class="hud-card location-card" id="location-card">
@@ -40,7 +43,10 @@
       <!-- Top-Right Controls: Camera Presets & Atmosphere -->
       <aside class="hud-controls">
         <div class="hud-card control-group">
-          <span class="group-label">Vista de Cámara</span>
+          <div class="group-heading">
+            <span class="group-label">Vista de Cámara</span>
+            <button class="sign-guide-trigger" id="btn-sign-guide" type="button" aria-label="Abrir guía de señalizaciones" aria-haspopup="dialog" title="Guía de señalizaciones">!</button>
+          </div>
           <div class="btn-row" id="camera-modes">
             <button class="hud-btn active" data-mode="streetview" title="Posición exacta de Street View">
               Street View
@@ -113,6 +119,57 @@
           <span class="accident-status" id="accident-status">Tránsito normal</span>
         </div>
       </aside>
+
+      <div class="sign-guide-overlay" id="sign-guide-modal" hidden>
+        <section class="sign-guide-dialog" role="dialog" aria-modal="true" aria-labelledby="sign-guide-title" aria-describedby="sign-guide-description">
+          <header class="sign-guide-header">
+            <div>
+              <span class="sign-guide-eyebrow">GUÍA DE SEGURIDAD VIAL</span>
+              <h2 id="sign-guide-title">Señalizaciones del mapa</h2>
+              <p id="sign-guide-description">Reconoce cada señal y aprende qué indica a conductores y peatones.</p>
+            </div>
+            <button class="sign-guide-close" id="sign-guide-close" type="button" aria-label="Cerrar guía">×</button>
+          </header>
+          <div class="sign-guide-grid" id="sign-guide-grid">
+            <article class="sign-guide-card">
+              <div class="sign-guide-art" aria-hidden="true"><svg viewBox="0 0 120 100"><path d="M60 5 108 50 60 95 12 50Z" fill="#ffd522" stroke="#171717" stroke-width="6"/><circle cx="48" cy="36" r="7" fill="#111"/><path d="m48 45-3 21 14 5m-12-24 14 9 10-5m-24 15-9 14m21-9 10 11M62 43l-4 20m-9-13-12 4" fill="none" stroke="#111" stroke-width="5" stroke-linecap="round"/><path d="M25 78h70" stroke="#fff" stroke-width="5" stroke-dasharray="12 8"/></svg></div>
+              <div><h3>Cruce peatonal</h3><p>Advierte que hay un paso peatonal. Reduce la velocidad y cede el paso a quienes cruzan.</p></div>
+            </article>
+            <article class="sign-guide-card">
+              <div class="sign-guide-art" aria-hidden="true"><svg viewBox="0 0 120 100"><circle cx="60" cy="50" r="39" fill="#fff" stroke="#d92727" stroke-width="8"/><text x="60" y="60" text-anchor="middle" font-family="Arial,sans-serif" font-size="30" font-weight="800" fill="#171717">30</text><text x="60" y="76" text-anchor="middle" font-family="Arial,sans-serif" font-size="9" font-weight="700" fill="#171717">km/h</text></svg></div>
+              <div><h3>Velocidad máxima 30</h3><p>Indica el límite de velocidad permitido en la zona. Mantén el vehículo a 30 km/h o menos.</p></div>
+            </article>
+            <article class="sign-guide-card">
+              <div class="sign-guide-art" aria-hidden="true"><svg viewBox="0 0 120 100"><rect x="15" y="13" width="90" height="74" rx="9" fill="#fff" stroke="#222" stroke-width="5"/><circle cx="60" cy="50" r="29" fill="#fff" stroke="#d8272f" stroke-width="7"/><text x="60" y="60" text-anchor="middle" font-family="Arial,sans-serif" font-size="28" font-weight="800" fill="#174a8b">E</text><path d="m39 71 42-42" stroke="#d8272f" stroke-width="7"/></svg></div>
+              <div><h3>Prohibido estacionar</h3><p>Señala que no se puede dejar el vehículo estacionado en ese tramo de la vía.</p></div>
+            </article>
+            <article class="sign-guide-card">
+              <div class="sign-guide-art" aria-hidden="true"><svg viewBox="0 0 120 100"><rect x="10" y="17" width="100" height="66" rx="8" fill="#1674c8" stroke="#fff" stroke-width="4"/><path d="M32 50h48m-17-18 19 18-19 18" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+              <div><h3>Sentido único · flecha izquierda</h3><p>La placa azul con flecha izquierda indica el sentido autorizado para circular por esa calle.</p></div>
+            </article>
+            <article class="sign-guide-card">
+              <div class="sign-guide-art" aria-hidden="true"><svg viewBox="0 0 120 100"><path d="M37 8h46l29 29v26L83 92H37L8 63V37Z" fill="#d9232e" stroke="#fff" stroke-width="5"/><text x="60" y="59" text-anchor="middle" font-family="Arial,sans-serif" font-size="26" font-weight="900" fill="#fff">PARE</text></svg></div>
+              <div><h3>Línea de detención</h3><p>La línea blanca sobre el pavimento marca dónde debe detenerse el vehículo antes del cruce.</p></div>
+            </article>
+            <article class="sign-guide-card">
+              <div class="sign-guide-art" aria-hidden="true"><svg viewBox="0 0 120 100"><path d="M60 5 108 50 60 95 12 50Z" fill="#ffdf00" stroke="#171717" stroke-width="6"/><circle cx="47" cy="32" r="7" fill="#111"/><path d="M47 41v22m0-15-11 9m11-7 10 9m-10 4-9 12m9-12 9 12" stroke="#111" stroke-width="5" stroke-linecap="round"/><path d="M74 34h18v9H74zm-3 15h24v9H71zm5 15h17v8H76" fill="#fff" stroke="#222" stroke-width="2"/></svg></div>
+              <div><h3>Zona escolar</h3><p>Alerta de ingreso y salida de estudiantes. Baja la velocidad y mantente atento a niños y peatones.</p></div>
+            </article>
+            <article class="sign-guide-card">
+              <div class="sign-guide-art sign-guide-work" aria-hidden="true"><svg viewBox="0 0 120 100"><rect x="10" y="10" width="100" height="80" rx="5" fill="#ffd522" stroke="#171717" stroke-width="6"/><path d="m60 25 25 44H35Z" fill="#fff" stroke="#171717" stroke-width="5"/><path d="M60 39v14m0 7v2" stroke="#171717" stroke-width="6" stroke-linecap="round"/><text x="60" y="84" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="800" fill="#171717">OBRAS</text></svg></div>
+              <div><h3>Inicio de obra</h3><p>Este letrero informa que comienzan trabajos de construcción en ese lugar.</p></div>
+            </article>
+            <article class="sign-guide-card">
+              <div class="sign-guide-art sign-guide-light" aria-hidden="true"><svg viewBox="0 0 120 100"><rect x="38" y="8" width="44" height="84" rx="13" fill="#222b35" stroke="#111" stroke-width="4"/><circle cx="60" cy="29" r="11" fill="#f23535"/><circle cx="60" cy="51" r="11" fill="#ffc928"/><circle cx="60" cy="73" r="11" fill="#24c76a"/><path d="M18 90V60h21v30M23 68h11m-11 8h11" fill="#1f2937" stroke="#111" stroke-width="3"/><circle cx="28" cy="53" r="5" fill="#fff"/><path d="M28 59v17m0-10-7 6m7-6 7 5m-7 5-5 9m5-9 6 9" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg></div>
+              <div><h3>Semáforo vehicular</h3><p>Rojo: detente. Ámbar: prepárate para detenerte. Verde: avanza solo si el cruce está libre.</p></div>
+            </article>
+            <article class="sign-guide-card">
+              <div class="sign-guide-art sign-guide-road" aria-hidden="true"><svg viewBox="0 0 120 100"><rect x="8" y="9" width="104" height="82" rx="8" fill="#525b65"/><path d="M18 65h84" stroke="#f7f7f2" stroke-width="5" stroke-dasharray="12 8"/><g fill="#fff"><path d="M20 31h13v36H20zM42 31h13v36H42zM65 31h13v36H65zM87 31h13v36H87z"/></g></svg></div>
+              <div><h3>Paso cebra</h3><p>Las franjas blancas indican el lugar destinado al cruce peatonal.</p></div>
+            </article>
+          </div>
+        </section>
+      </div>
 
       <div class="safety-modal" id="safety-modal" hidden>
         <section class="safety-dialog" role="dialog" aria-modal="true" aria-labelledby="safety-title" aria-describedby="safety-message">
